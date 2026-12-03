@@ -14,6 +14,7 @@
   :root{
     --cream:#FEFADF; --cream2:#F3EDD3; --olive:#5F6722; --olive-l:#7A8534;
     --clay:#9D7834; --ink:#2B2B24; --danger:#A63A2C; --surface:#FFFDF2;
+    --green:#4E5A1C;
     --muted:#6B6B5C; --line:#E4DFC6;
     --safe-b:env(safe-area-inset-bottom,0px);
   }
@@ -95,8 +96,9 @@
   }
   .card .body{padding:9px 10px 11px}
   .card.noimg .body{padding:14px 12px 13px;position:relative}
-  .card .catline{font-size:11.5px;font-weight:700;color:var(--green);opacity:.9;
-    margin-top:3px;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card .catline{margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card .catline .cattag{margin-left:0;font-size:11px;padding:1.5px 7px;border-radius:7px;
+    background:rgba(95,103,34,.14);color:var(--green);font-weight:800;letter-spacing:.03em}
   .card.noimg .nm{height:auto;min-height:2.56em}
   .card .badge.inline{position:static;display:inline-block;margin-bottom:6px;
     font-size:12px;padding:2px 8px}
@@ -1189,7 +1191,7 @@ function sellCard(p){
       ${!hasImg && inCart ? `<div class="badge inline">×${inCart}</div>` : ''}
       ${!hasImg && out ? '<div class="soldtag">賣晒</div>' : ''}
       <div class="nm">${esc(p.name)}</div>
-      ${catOf(p) ? `<div class="catline">${esc(catOf(p))}</div>` : ''}
+      ${catOf(p) ? `<div class="catline"><span class="cattag">${esc(catOf(p))}</span></div>` : ''}
       <div class="row">
         <div class="price">${money(p.price)}</div>
         ${left !== null ? `<div class="stock ${left<=2?'low':''}">剩 ${left}</div>` : ''}
