@@ -302,8 +302,11 @@
   .qfbimg{width:auto;max-width:100%;max-height:min(58vh,340px);border-radius:14px;background:#fff;
     padding:8px;box-shadow:0 4px 18px rgba(43,43,36,.16)}
   .qfhint{font-size:14px;color:var(--muted);font-weight:700}
-  .qfback{flex:0 0 auto;width:100%;padding:15px;border-radius:14px;border:1.5px solid var(--line);
+  .qfbtns{flex:0 0 auto;display:flex;gap:10px;margin-top:2px}
+  .qfback{flex:0 0 34%;padding:15px;border-radius:14px;border:1.5px solid var(--line);
     background:#fff;font:inherit;font-size:16px;font-weight:700;color:var(--ink)}
+  .qfok{flex:1 1 auto;padding:15px;border-radius:14px;border:none;background:var(--olive);
+    color:#fff;font:inherit;font-size:16px;font-weight:800;letter-spacing:.02em}
   .qrcard{display:flex;gap:11px;align-items:center;padding:11px;border-radius:12px;background:var(--surface);
     border:1px solid var(--line);margin-top:9px}
   .qrcard .th{width:56px;height:56px;border-radius:9px;overflow:hidden;flex:0 0 auto;background:#F3EDE1;
@@ -1273,7 +1276,10 @@ function showQrFull(method){
       <img class="qfbimg" src="${qr}" alt="${esc(method)} 收款碼">
       <div class="qfhint">請客人掃碼付款</div>
     </div>
-    <button class="qfback" onclick="paintCart()">‹ 返回</button>
+    <div class="qfbtns">
+      <button class="qfback" onclick="paintCart()">‹ 返回</button>
+      <button class="qfok" onclick="checkout()">確認收款</button>
+    </div>
   </div>`;
 }
 
