@@ -149,6 +149,32 @@
  .slimrow .sq{color:var(--muted);font-weight:700;font-size:12.5px;flex:0 0 auto}
  .slimrow .sv{flex:0 0 auto;font-weight:700;font-variant-numeric:tabular-nums}
  .lines{display:block}
+ /* ---------- 批量刪除 ---------- */
+ .prow.pick{grid-template-columns:34px 52px 1fr;align-items:center;cursor:pointer}
+ .prow.pick .chk{
+   width:26px;height:26px;border-radius:8px;border:2px solid rgba(43,43,36,.25);
+   display:grid;place-items:center;font-size:15px;font-weight:800;color:#fff;
+   background:transparent;flex:0 0 auto
+ }
+ .prow.pick.on{background:rgba(166,58,44,.06);border-color:rgba(166,58,44,.35)}
+ .prow.pick.on .chk{background:var(--red,#A63A2C);border-color:var(--red,#A63A2C)}
+ .delbar{
+   position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));
+   background:var(--surface);border-top:1px solid var(--line);
+   padding:10px 12px;box-shadow:0 -4px 16px rgba(43,43,36,.10);z-index:40
+ }
+ .delbar .dtop{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+ .delbar .dbtn{
+   padding:6px 14px;border-radius:9px;background:rgba(95,103,34,.10);
+   color:var(--olive);font-size:13.5px;font-weight:800
+ }
+ .delbar .dcnt{font-size:13.5px;color:var(--muted);font-weight:700}
+ .delbar .dcnt b{color:var(--olive);font-size:16px}
+ .delbar .drow{display:flex;gap:8px}
+ .delbar .drow button{flex:1;padding:12px;border-radius:12px;font-size:15px;font-weight:800}
+ .btn-del{background:var(--red,#A63A2C);color:#fff}
+ .btn-del:disabled{background:#C9C3B4;color:#fff}
+ .iconbtn.on{background:rgba(166,58,44,.9)}
  .totalrow{margin-top:10px}
   @keyframes up{from{transform:translateY(28px);opacity:.6}to{transform:none;opacity:1}}
   .sheet h2{margin:0 0 10px;font-size:20px}
@@ -613,6 +639,8 @@ function summaryFor(key){
 
 /* ---------- 狀態 ---------- */
 let cartStep = 'items';        // 'items' 睇貨品 → 'pay' 揀付款方式
+let delMode = false;           // 貨品頁：批量刪除模式
+let delPick = new Set();       // 已揀要刪嘅貨品 ID
 let tab = 'sell';
 let cart = new Map();          // productId -> qty
 let summaryDate = todayKey();
@@ -692,7 +720,8 @@ function renderTop(){
   } else if(tab === 'prod'){
     top.innerHTML = `<header class="topbar plain">
       <h1 class="grow" style="font-size:20px">貨品設定</h1>
-      <button class="iconbtn" onclick="askStallName()" title="改檔口名">🏪</button>
+      <button class="iconbtn ${delMode ? 'on' : ''}" onclick="toggleDelMode()"
+        title="${delMode ? '退出刪除' : '批量刪除'}">${delMode ? '✕' : '🗑'}</button>
     </header>`;
   } else if(tab === 'set'){
     top.innerHTML = `<header class="topbar plain">
@@ -733,6 +762,7 @@ const navBtn = (id, ic, lb) =>
   `<button class="${tab===id?'on':''}" onclick="go('${id}')"><span class="ic">${ic}</span>${lb}</button>`;
 
 function go(t){
+  if(t !== 'prod' && delMode){ delMode = false; delPick.clear(); }
   tab = t;
   try{ history.replaceState(null, '', '#' + t); }catch(e){}
   render();
@@ -1796,12 +1826,27 @@ function renderProd(){
            <div class="big">📦</div><div class="h">未有貨品</div>
            <div>撳右下「新貨品」加入名稱、價錢、數量同相片</div>
          </div>`}
-      ${ar.length ? `
+      ${(ar.length && !delMode) ? `
         <button class="btn-ghost" style="margin-top:4px" onclick="toggleArchived()">已收起 (${ar.length}) ▾</button>
         <div id="archived" class="plist hidden">${ar.map(p => prodRow(p, true)).join('')}</div>` : ''}
-      <div style="height:86px"></div>
+      <div style="height:${delMode ? 150 : 86}px"></div>
     </div>
-    <button class="fab" onclick="editProduct(null)">＋ 新貨品</button>`;
+    ${delMode ? `
+      <div class="delbar">
+        <div class="dtop">
+          <button class="dbtn" onclick="delPickAll()">
+            ${delPick.size === ps.length && ps.length ? '全部唔揀' : '全選'}
+          </button>
+          <div class="dcnt">已揀 <b>${delPick.size}</b> 件</div>
+        </div>
+        <div class="drow">
+          <button class="btn-ghost" onclick="toggleDelMode()">取消</button>
+          <button class="btn-del" ${delPick.size ? '' : 'disabled'} onclick="deletePicked()">
+            刪除 ${delPick.size || ''} 件
+          </button>
+        </div>
+      </div>` : `
+      <button class="fab" onclick="editProduct(null)">＋ 新貨品</button>`}`;
 }
 
 function prodRow(p, dim){
@@ -1809,6 +1854,18 @@ function prodRow(p, dim){
   const stockTxt = p.stock == null ? '不限數量'
     : (left !== null ? `剩 ${left} / ${p.stock}` : `數量 ${p.stock}`);
   const low = left !== null && left <= 2;
+  if(delMode){
+    const on = delPick.has(p.id);
+    return `<div class="prow pick ${on ? 'on' : ''}" onclick="toggleDelPick('${p.id}')">
+      <div class="chk">${on ? '✓' : ''}</div>
+      <div class="th">${p.image ? `<img src="${p.image}" alt="">` : '🖼'}</div>
+      <div class="info">
+        <div class="n">${esc(p.name)}${catOf(p) ? ` <span class="cattag">${esc(catOf(p))}</span>` : ''}</div>
+        <div class="m"><span class="p">${money(p.price)}</span>
+          <span class="s ${low?'low':''}">${stockTxt}</span></div>
+      </div>
+    </div>`;
+  }
   return `<div class="prow ${dim?'dim':''}">
     <div class="th" onclick="editProduct('${p.id}')">${p.image ? `<img src="${p.image}" alt="">` : '🖼'}</div>
     <div class="info" onclick="editProduct('${p.id}')">
@@ -2139,6 +2196,39 @@ function restoreProduct(id){
   p.archived = false;
   save(); render(); toast('已放回');
 }
+// ---------- 批量刪除 ----------
+function toggleDelMode(){
+  delMode = !delMode;
+  if(!delMode) delPick.clear();
+  render();
+}
+
+function toggleDelPick(id){
+  if(!delMode) return;
+  if(delPick.has(id)) delPick.delete(id); else delPick.add(id);
+  render();
+}
+
+function delPickAll(){
+  const ps = activeProducts();
+  if(delPick.size === ps.length) delPick.clear();
+  else ps.forEach(p => delPick.add(p.id));
+  render();
+}
+
+function deletePicked(){
+  const n = delPick.size;
+  if(!n) return;
+  const names = S.products.filter(p => delPick.has(p.id)).map(p => p.name);
+  const list = names.slice(0, 6).join('、') + (names.length > 6 ? ` 等 ${names.length} 件` : '');
+  if(!confirm(`刪除呢 ${n} 件貨品？\n${list}\n\n過去嘅單據仍然保留，埋數唔會亂。`)) return;
+  S.products = S.products.filter(p => !delPick.has(p.id));
+  delPick.forEach(id => cart.delete(id));
+  delPick.clear();
+  delMode = false;
+  save(); render(); toast(`已刪除 ${n} 件`);
+}
+
 function deleteProduct(id){
   const p = getProduct(id);
   if(!p) return;
