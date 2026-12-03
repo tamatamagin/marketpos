@@ -94,6 +94,18 @@
     display:grid;place-items:center;font-size:19px;font-weight:800;letter-spacing:2px
   }
   .card .body{padding:9px 10px 11px}
+  .card.noimg .body{padding:14px 12px 13px;position:relative}
+  .card.noimg .nm{height:auto;min-height:2.56em}
+  .card .badge.inline{position:static;display:inline-block;margin-bottom:6px;
+    font-size:12px;padding:2px 8px}
+  .card .soldtag{display:inline-block;margin-bottom:6px;padding:2px 8px;border-radius:99px;
+    background:rgba(43,43,36,.55);color:#fff;font-size:11.5px;font-weight:800}
+  .prow.noimg{padding:12px 13px}
+  .prow.pick.noimg{grid-template-columns:34px 1fr}
+  .line.noimg{padding:9px 0}
+  .dcat{display:inline-block;margin-left:5px;padding:0 5px;border-radius:5px;
+    background:rgba(95,103,34,.12);color:var(--green);font-size:10.5px;font-weight:700;
+    vertical-align:middle}
   .card .nm{font-size:15px;font-weight:700;line-height:1.28;height:2.56em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .card .row{display:flex;align-items:baseline;justify-content:space-between;margin-top:5px;gap:6px}
   .card .price{font-size:20px;font-weight:800;color:var(--olive)}
@@ -619,9 +631,11 @@ function summaryFor(key){
     for(const l of s.lines){
       items += l.qty;
       const net = (l.net != null) ? l.net : l.unitPrice * l.qty;
-      const p = perP.get(l.name) || { name: l.name, qty: 0, revenue: 0 };
+      const cc = l.cat || catOf(getProduct(l.productId)) || '';
+      const pk = cc ? `${l.name}|${cc}` : l.name;
+      const p = perP.get(pk) || { name: l.name, cat: cc, qty: 0, revenue: 0 };
       p.qty += l.qty; p.revenue += net;
-      perP.set(l.name, p);
+      perP.set(pk, p);
     }
     const pay = s.payMethod || '現金';
     const b = perPay.get(pay) || { method: pay, revenue: 0, count: 0 };
@@ -1162,14 +1176,17 @@ function sellCard(p){
   const left = remaining(p);
   const out = left !== null && left <= 0;
   const inCart = cart.get(p.id) || 0;
-  return `<div class="card" ${out?'':`onclick="addToCart('${p.id}')"`}>
-    <div class="thumb">
-      ${p.image ? `<img src="${p.image}" alt="">` : '🖼'}
+  const hasImg = !!p.image;
+  return `<div class="card ${hasImg ? '' : 'noimg'}" ${out?'':`onclick="addToCart('${p.id}')"`}>
+    ${hasImg ? `<div class="thumb">
+      <img src="${p.image}" alt="">
       ${inCart ? `<div class="badge">×${inCart}</div>` : ''}
       ${out ? '<div class="soldout">賣晒</div>' : ''}
-    </div>
+    </div>` : ''}
     <div class="body">
-      <div class="nm">${esc(p.name)}${catOf(p) ? `<span class="cattag">${esc(catOf(p))}</span>` : ''}</div>
+      ${!hasImg && inCart ? `<div class="badge inline">×${inCart}</div>` : ''}
+      ${!hasImg && out ? '<div class="soldtag">賣晒</div>' : ''}
+      <div class="nm">${esc(p.name)}</div>
       <div class="row">
         <div class="price">${money(p.price)}</div>
         ${left !== null ? `<div class="stock ${left<=2?'low':''}">剩 ${left}</div>` : ''}
@@ -1625,7 +1642,11 @@ function paintCart(doneSale){
           <div class="doneitems">
             ${doneSale.lines.map(l => `
               <div class="dline">
-                <div class="dn">${esc(l.name)} <span class="dq">×${l.qty}</span></div>
+                <div class="dn">${esc(l.name)}${(() => {
+                  const pp = getProduct(l.productId);
+                  const cc = pp ? catOf(pp) : (l.cat || '');
+                  return cc ? ` <span class="dcat">${esc(cc)}</span>` : '';
+                })()} <span class="dq">×${l.qty}</span></div>
                 <div class="dv">${money(l.gross)}</div>
               </div>`).join('')}
           </div>
@@ -1659,8 +1680,8 @@ function paintCart(doneSale){
   const rows = calc.lines.map(l => {
     const p = getProduct(l.productId);
     if(!p) return '';
-    return `<div class="line">
-      <div class="th">${p.image ? `<img src="${p.image}" alt="">` : '🖼'}</div>
+    return `<div class="line ${p.image ? '' : 'noimg'}">
+      ${p.image ? `<div class="th"><img src="${p.image}" alt=""></div>` : ''}
       <div class="info">
         <div class="n">${esc(l.name)}</div>
         <div class="p">${money(l.unitPrice)} × ${l.qty}</div>
@@ -1785,6 +1806,7 @@ function checkout(){
   const calc = calcCart();
   const lines = calc.lines.map(l => ({
     productId: l.productId, name: l.name, unitPrice: l.unitPrice, qty: l.qty,
+    cat: catOf(getProduct(l.productId)) || '',
     gross: l.gross, discount: l.lineOff, net: l.net
   }));
   const total = calc.total;
@@ -1856,9 +1878,9 @@ function prodRow(p, dim){
   const low = left !== null && left <= 2;
   if(delMode){
     const on = delPick.has(p.id);
-    return `<div class="prow pick ${on ? 'on' : ''}" onclick="toggleDelPick('${p.id}')">
+    return `<div class="prow pick ${on ? 'on' : ''} ${p.image ? '' : 'noimg'}" onclick="toggleDelPick('${p.id}')">
       <div class="chk">${on ? '✓' : ''}</div>
-      <div class="th">${p.image ? `<img src="${p.image}" alt="">` : '🖼'}</div>
+      ${p.image ? `<div class="th"><img src="${p.image}" alt=""></div>` : ''}
       <div class="info">
         <div class="n">${esc(p.name)}${catOf(p) ? ` <span class="cattag">${esc(catOf(p))}</span>` : ''}</div>
         <div class="m"><span class="p">${money(p.price)}</span>
@@ -1866,8 +1888,8 @@ function prodRow(p, dim){
       </div>
     </div>`;
   }
-  return `<div class="prow ${dim?'dim':''}">
-    <div class="th" onclick="editProduct('${p.id}')">${p.image ? `<img src="${p.image}" alt="">` : '🖼'}</div>
+  return `<div class="prow ${dim?'dim':''} ${p.image ? '' : 'noimg'}">
+    ${p.image ? `<div class="th" onclick="editProduct('${p.id}')"><img src="${p.image}" alt=""></div>` : ''}
     <div class="info" onclick="editProduct('${p.id}')">
       <div class="n">${esc(p.name)}${catOf(p) ? ` <span class="cattag">${esc(catOf(p))}</span>` : ''}</div>
       <div class="m"><span class="p">${money(p.price)}</span>
@@ -2258,7 +2280,7 @@ function renderSum(){
     </div>`).join('');
 
   const prodRows = s.byProduct.map(p => `<div class="r">
-      <div class="nm">${esc(p.name)}</div>
+      <div class="nm">${esc(p.name)}${p.cat ? `<span class="dcat">${esc(p.cat)}</span>` : ''}</div>
       <div class="q">×${p.qty}</div>
       <div class="v">${money(p.revenue)}</div>
     </div>`).join('');
@@ -2267,7 +2289,7 @@ function renderSum(){
     const left = remaining(p);
     if(left === null) return '';
     return `<div class="r">
-      <div class="nm">${esc(p.name)}</div>
+      <div class="nm">${esc(p.name)}${catOf(p) ? `<span class="dcat">${esc(catOf(p))}</span>` : ''}</div>
       <div class="v b" style="color:${left===0?'var(--danger)':'inherit'}">${left} / ${p.stock}</div>
     </div>`;
   }).join('');
@@ -2284,8 +2306,9 @@ function renderSum(){
         <div class="slines">
           ${sl.lines.map(l => {
             const g = l.gross != null ? l.gross : l.unitPrice * l.qty;
+            const cc = l.cat || catOf(getProduct(l.productId)) || '';
             return `<div class="sline">
-              <span class="sn">${esc(l.name)} <b>×${l.qty}</b></span>
+              <span class="sn">${esc(l.name)}${cc ? `<span class="dcat">${esc(cc)}</span>` : ''} <b>×${l.qty}</b></span>
               <span class="sv">${money(g)}</span>
             </div>`;
           }).join('')}
@@ -2372,7 +2395,7 @@ function reportText(){
   }
   if(s.byProduct.length){
     L.push('', '銷量：');
-    s.byProduct.forEach(p => L.push(`· ${p.name} ×${p.qty} = ${money(p.revenue)}`));
+    s.byProduct.forEach(p => L.push(`· ${p.name}${p.cat ? `（${p.cat}）` : ''} ×${p.qty} = ${money(p.revenue)}`));
   }
   if(s.sales.length){
     L.push('', '單據：');
@@ -2385,7 +2408,8 @@ function reportText(){
       L.push(`${timeOf(sl.time)} ${money(tot)} ${sl.payMethod||'現金'}${chg}${offTxt}`);
       sl.lines.forEach(l => {
         const g = l.gross != null ? l.gross : l.unitPrice * l.qty;
-        L.push(`   · ${l.name} ×${l.qty}　${money(g)}`);
+        const cc = l.cat || catOf(getProduct(l.productId)) || '';
+        L.push(`   · ${l.name}${cc ? `（${cc}）` : ''} ×${l.qty}　${money(g)}`);
       });
       if(off > 0){
         L.push(`   優惠：`);
