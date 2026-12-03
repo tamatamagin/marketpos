@@ -133,7 +133,15 @@
   .sheetbody{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;min-height:0;margin:0 -4px;padding:0 4px}
   .sheet .rowbtns{flex:0 0 auto;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   .sheet .fixedfoot{flex:0 0 auto}
-  .sheet .totalrow{margin-top:10px}
+  .sheet .slimlist{margin:2px 0 4px}
+ .slimrow{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13.5px;
+   border-bottom:1px dashed rgba(43,43,36,.10)}
+ .slimrow:last-child{border-bottom:none}
+ .slimrow .sn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+ .slimrow .sq{color:var(--muted);font-weight:700;font-size:12.5px;flex:0 0 auto}
+ .slimrow .sv{flex:0 0 auto;font-weight:700;font-variant-numeric:tabular-nums}
+ .lines{display:block}
+ .totalrow{margin-top:10px}
   @keyframes up{from{transform:translateY(28px);opacity:.6}to{transform:none;opacity:1}}
   .sheet h2{margin:0 0 10px;font-size:20px}
   .sheet .grab{width:40px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px}
@@ -488,7 +496,8 @@ const timeOf = ts => {
 /* ---------- 資料 ---------- */
 const ALL_PAYS = ['現金','PayMe','轉數快','支付寶','其他'];
 const BLANK = () => ({ products: [], sales: [], stallName: '我的檔口', qrCodes: {},
-  enabledPays: ALL_PAYS.slice(), promo: { orderZhe: 100, bundles: [] } });
+  enabledPays: ALL_PAYS.slice(), pendingCats: [],
+  promo: { orderZhe: 100, bundles: [] } });
 let S = BLANK();
 
 function load(){
@@ -506,6 +515,7 @@ function load(){
         enabledPays: Array.isArray(o.enabledPays)
           ? ALL_PAYS.filter(m => o.enabledPays.includes(m))
           : ALL_PAYS.slice(),
+        pendingCats: Array.isArray(o.pendingCats) ? o.pendingCats.map(String).filter(Boolean) : [],
         promo: (() => {
           const pr = (o.promo && typeof o.promo === 'object') ? o.promo : {};
           let zhe = Number(pr.orderZhe);
@@ -593,6 +603,7 @@ function summaryFor(key){
 }
 
 /* ---------- 狀態 ---------- */
+let cartStep = 'items';        // 'items' 睇貨品 → 'pay' 揀付款方式
 let tab = 'sell';
 let cart = new Map();          // productId -> qty
 let summaryDate = todayKey();
@@ -799,6 +810,7 @@ function renderSet(){
               <select onchange="updItem(${i}, ${k}, 'ref', this.value)">
                 <optgroup label="類別">
                   ${allCats().map(c => `<option value="cat:${esc(c)}" ${it.cat === c ? 'selected' : ''}>【${esc(c)}】</option>`).join('')}
+                  <option value="__newcat__">＋ 新類別…</option>
                 </optgroup>
                 <optgroup label="單件貨品">
                   ${activeProducts().map(p =>
@@ -960,6 +972,7 @@ function updItem(i, k, key, val){
   if(!b || !b.items[k]) return;
   const it = b.items[k];
   if(key === 'ref'){
+    if(val === '__newcat__'){ openNewCatPrompt(i, k); return; }
     // val 係 'cat:類別' 或 'p:貨品ID'
     const isCat = String(val).startsWith('cat:');
     const v = String(val).slice(isCat ? 4 : 2);
@@ -1125,6 +1138,7 @@ function openCart(){
   const ps = PAYS();
   curPay = ps.includes('現金') ? '現金' : (ps[0] || '現金');
   cashGiven = 0;
+  cartStep = 'items';
   paintCart();
 }
 
@@ -1221,7 +1235,10 @@ function onCashInput(val){
 /* ---------- 類別 ----------
    貨品可以有一個「類別」（自訂，例如：中東皂、玫瑰水、生活雜貨）。
    優惠可以用類別做條件，唔使逐件貨品揀。 */
-function catOf(p){ return p && p.cat ? String(p.cat).trim() : ''; }
+function catOf(p){
+  if(!p || !p.cat) return '';
+  return String(p.cat).trim().replace(/\s+/g, ' ');
+}
 
 // 車入面某個類別總共幾多件
 function catQty(cat){
@@ -1234,11 +1251,18 @@ function catQty(cat){
 function allCats(){
   const set = new Set();
   S.products.forEach(p => { const c = catOf(p); if(c) set.add(c); });
+  (Array.isArray(S.pendingCats) ? S.pendingCats : []).forEach(c => { if(c) set.add(String(c)); });
   (S.promo && Array.isArray(S.promo.bundles) ? S.promo.bundles : []).forEach(b => {
     (b.items || []).forEach(it => { if(it.cat) set.add(it.cat); });
     if(b.targetCat) set.add(b.targetCat);
   });
-  return [...set].sort((a,b) => a.localeCompare(b, 'zh-Hant'));
+  // 忽略大細楷去重（舊資料可能同時有 "Christmas" 同 "christmas"）
+  const seen = new Map();
+  for(const c of set){
+    const k = c.toLowerCase();
+    if(!seen.has(k)) seen.set(k, c);
+  }
+  return [...seen.values()].sort((a,b) => a.localeCompare(b, 'zh-Hant'));
 }
 
 /* ---------- 優惠計算 ----------
@@ -1552,49 +1576,64 @@ function paintCart(doneSale){
       <div class="th">${p.image ? `<img src="${p.image}" alt="">` : '🖼'}</div>
       <div class="info">
         <div class="n">${esc(l.name)}</div>
-        <div class="p">${money(l.unitPrice)} × ${l.qty}${l.lineOff > 0
-          ? ` <span class="offtag">−${money(l.lineOff)}</span>` : ''}</div>
+        <div class="p">${money(l.unitPrice)} × ${l.qty}</div>
       </div>
       <div class="qty">
         <button onclick="decQty('${l.productId}')">−</button>
         <div class="q">${l.qty}</div>
         <button onclick="incQty('${l.productId}')">+</button>
       </div>
-      <div class="sub">${l.lineOff > 0
-        ? `<s>${money(l.gross)}</s>${money(l.net)}` : money(l.gross)}</div>
+      <div class="sub">${money(l.gross)}</div>
     </div>`;
   }).join('');
+
+  // 付款步驟用：細細行，只列貨名、數量、原價（唔阻住付款區）
+  const slimRows = calc.lines.map(l =>
+    `<div class="slimrow"><div class="sn">${esc(l.name)}</div>
+      <div class="sq">×${l.qty}</div><div class="sv">${money(l.gross)}</div></div>`).join('');
+
   const total = calc.total;
+  const isPay = cartStep === 'pay';
+
+  const promoBox = calc.hasPromo ? `<div class="promobox">
+      ${calc.bundleSaved > 0 ? `<div class="pr"><div class="k">貨品優惠</div><div class="v">−${money(calc.bundleSaved)}</div></div>` : ''}
+      ${calc.orderSaved > 0 ? `<div class="pr"><div class="k">全單 ${zheLabel(calc.orderZhe)}</div><div class="v">−${money(calc.orderSaved)}</div></div>` : ''}
+    </div>` : '';
+
+  const totalRow = `<div class="totalrow">
+      <div class="lb">${calc.hasPromo ? `總數 <span class="orig">${money(calc.subtotal)}</span>` : '總數'}</div>
+      <div class="amt">${money(total)}</div>
+    </div>
+    ${calc.hasPromo ? `<div class="savedline">慳咗 ${money(calc.saved)}</div>` : ''}`;
 
   ov.innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="grab"></div>
-      <h2>今單</h2>
-      ${promoBanner()}
+      <h2>${isPay ? '收款' : '今單'}</h2>
       <div class="sheetbody">
-        ${rows}
+        ${isPay
+          ? `<div class="slimlist">${slimRows}</div>`
+          : `${promoBanner()}<div class="lines">${rows}</div>`}
         <div class="warn hidden" id="cartwarn"></div>
       </div>
       <div class="fixedfoot">
-        ${calc.hasPromo ? `<div class="promobox">
-          ${calc.bundleSaved > 0 ? `<div class="pr"><div class="k">貨品優惠</div><div class="v">−${money(calc.bundleSaved)}</div></div>` : ''}
-          ${calc.orderSaved > 0 ? `<div class="pr"><div class="k">全單 ${zheLabel(calc.orderZhe)}</div><div class="v">−${money(calc.orderSaved)}</div></div>` : ''}
-        </div>` : ''}
-        <div class="totalrow">
-          <div class="lb">${calc.hasPromo ? `總數 <span class="orig">${money(calc.subtotal)}</span>` : '總數'}</div>
-          <div class="amt">${money(total)}</div>
-        </div>
-        ${calc.hasPromo ? `<div class="savedline">慳咗 ${money(calc.saved)}</div>` : ''}
-        <div style="margin-top:12px;font-size:13px;font-weight:700;color:var(--muted)">付款方式</div>
-        <div class="chips" id="paychips">
-          ${PAYS().map(m=>
-            `<button class="chip ${m===curPay?'on':''}" data-pay="${m}" onclick="pickPay(this)">${m}</button>`).join('')}
-        </div>
-        ${curPay === '現金' ? cashBlockHtml(total) : qrBlockHtml(curPay)}
+        ${promoBox}
+        ${totalRow}
+        ${isPay ? `
+          <div style="margin-top:12px;font-size:13px;font-weight:700;color:var(--muted)">付款方式</div>
+          <div class="chips" id="paychips">
+            ${PAYS().map(m=>
+              `<button class="chip ${m===curPay?'on':''}" data-pay="${m}" onclick="pickPay(this)">${m}</button>`).join('')}
+          </div>
+          ${curPay === '現金' ? cashBlockHtml(total) : qrBlockHtml(curPay)}
+        ` : ''}
       </div>
       <div class="rowbtns">
-        <button class="btn-ghost" onclick="clearCart()">清空</button>
-        <button class="btn-main" onclick="checkout()">確認收款</button>
+        ${isPay
+          ? `<button class="btn-ghost" onclick="cartStep='items';paintCart()">‹ 返回</button>
+             <button class="btn-main" onclick="checkout()">確認收款</button>`
+          : `<button class="btn-ghost" onclick="clearCart()">清空</button>
+             <button class="btn-main" onclick="cartStep='pay';paintCart()">確認收款</button>`}
       </div>
     </div>
   </div>`;
@@ -1831,10 +1870,13 @@ function paintEditor(p){
       </div>
       <div class="field"><label>貨品名稱</label>
         <input type="text" id="f-name" value="${p ? esc(p.name) : ''}" placeholder="例如：鈎織天使掛飾 10cm"></div>
-      <div class="field"><label>類別（唔填都得）</label>
-        <input type="text" id="f-cat" list="catlist" value="${p && p.cat ? esc(p.cat) : ''}"
-          placeholder="例如：中東皂、玫瑰水、生活雜貨">
-        <datalist id="catlist">${allCats().map(c => `<option value="${esc(c)}"></option>`).join('')}</datalist></div>
+      <div class="field" id="catfield"><label>類別（唔填都得）</label>
+        <select id="f-cat" onchange="onPickCat(this)">
+          <option value="">（冇類別）</option>
+          ${allCats().map(c =>
+            `<option value="${esc(c)}" ${p && p.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          <option value="__new__">＋ 新類別…</option>
+        </select></div>
       <div class="two">
         <div class="field"><label>價錢 $</label>
           <input type="number" id="f-price" inputmode="decimal" min="0" step="1"
@@ -1896,6 +1938,74 @@ function dropImage(){
   if(b) b.remove();
 }
 
+// 組合編輯器入面「＋ 新類別…」：用一個小 dialog 打名
+function openNewCatPrompt(i, k){
+  const name = prompt('新類別名（例如：中東皂）');
+  if(name === null) { render(); return; }        // 取消 → 重畫，還原選項
+  const clean = String(name).trim().replace(/\s+/g, ' ');
+  if(!clean){ render(); return; }
+  // 已有（忽略大細楷）就用返現有嗰個，唔會撞出第二個
+  const exist = allCats().find(c => c.toLowerCase() === clean.toLowerCase());
+  const finalName = exist || clean;
+  if(!exist){
+    S.pendingCats = Array.isArray(S.pendingCats) ? S.pendingCats : [];
+    if(!S.pendingCats.includes(finalName)) S.pendingCats.push(finalName);
+  }
+  const b = ensurePromo().bundles[i];
+  if(b && b.items[k]){
+    const dup = b.items.some((x, idx) => idx !== k && x.cat === finalName);
+    if(dup){ toast('呢個類別已經喺組合入面'); render(); return; }
+    b.items[k] = { cat: finalName, qty: Math.max(1, Number(b.items[k].qty) || 1) };
+    save(); render();
+  }
+}
+
+// 揀「＋ 新類別…」→ 換成一個輸入框，打完確認就加入
+function onPickCat(sel){
+  if(sel.value !== '__new__') return;
+  const wrap = $('#catfield') || sel.parentElement;
+  wrap.innerHTML = `<label>新類別名</label>
+    <div style="display:flex;gap:6px">
+      <input type="text" id="f-newcat" placeholder="例如：中東皂" style="flex:1;min-width:0" autofocus>
+      <button class="btn-main" style="flex:0 0 auto;padding:0 14px;font-size:14px" onclick="confirmNewCat()">加</button>
+      <button class="btn-ghost" style="flex:0 0 auto;padding:0 12px;font-size:14px" onclick="cancelNewCat()">✕</button>
+    </div>`;
+  const i = $('#f-newcat');
+  if(i){ i.focus(); i.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); confirmNewCat(); } }); }
+}
+
+function confirmNewCat(){
+  const i = $('#f-newcat');
+  const name = i ? String(i.value || '').trim().replace(/\s+/g, ' ') : '';
+  if(!name){ toast('打個類別名'); return; }
+  // 已有（忽略大細楷）就直接用返現有嗰個
+  const exist = allCats().find(c => c.toLowerCase() === name.toLowerCase());
+  const finalName = exist || name;
+  if(!exist && !S.products.some(p => catOf(p) === finalName)){
+    // 新類別：暫時冇貨品用住，但要記住（等下次開編輯器都見到）
+    S.pendingCats = Array.isArray(S.pendingCats) ? S.pendingCats : [];
+    if(!S.pendingCats.includes(finalName)) S.pendingCats.push(finalName);
+  }
+  paintCatField(finalName);
+}
+
+function cancelNewCat(){ paintCatField(''); }
+
+// 重畫類別欄（揀完之後）
+function paintCatField(selected){
+  const wrap = $('#catfield');
+  if(!wrap) return;
+  const sel = $('#f-cat');
+  const cur = selected != null ? selected : (sel ? sel.value : '');
+  wrap.innerHTML = `<label>類別（唔填都得）</label>
+    <select id="f-cat" onchange="onPickCat(this)">
+      <option value="" ${!cur ? 'selected' : ''}>（冇類別）</option>
+      ${allCats().map(c =>
+        `<option value="${esc(c)}" ${cur === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+      <option value="__new__">＋ 新類別…</option>
+    </select>`;
+}
+
 function saveProduct(){
   const name = $('#f-name').value.trim();
   const priceRaw = $('#f-price').value.trim();
@@ -1912,7 +2022,8 @@ function saveProduct(){
   const old = editingId ? getProduct(editingId) : null;
   const resetAt = (!old || old.stock !== stock) ? Date.now() : (old.stockResetAt || 0);
 
-  const catRaw = ($('#f-cat') ? $('#f-cat').value : '').trim();
+  const catEl = $('#f-cat');
+  const catRaw = (catEl && catEl.value !== '__new__' ? catEl.value : '').trim();
   const rec = {
     id: old ? old.id : uuid(),
     name, price, stock,
