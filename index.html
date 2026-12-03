@@ -133,7 +133,15 @@
   .sheetbody{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;min-height:0;margin:0 -4px;padding:0 4px}
   .sheet .rowbtns{flex:0 0 auto;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   .sheet .fixedfoot{flex:0 0 auto}
-  .sheet .slimlist{margin:2px 0 4px}
+  .sheet .qtyline{font-size:13px;font-weight:700;color:var(--muted);margin:-4px 0 10px}
+ .payqty{text-align:center;padding:14px 8px 6px}
+ .payqty .pq-num{font-size:26px;font-weight:800;letter-spacing:.5px;color:var(--olive)}
+ .payqty .pq-sub{font-size:13px;font-weight:700;color:var(--muted);margin-top:4px}
+ .promobox .phead{font-size:12px;font-weight:800;letter-spacing:.4px;
+   color:rgba(166,58,44,.85);text-transform:none;margin-bottom:5px}
+ .promobox .psub{margin-top:5px;padding-top:5px;border-top:1px dashed rgba(166,58,44,.25)}
+ .promobox .psub .k{font-weight:800;color:rgba(166,58,44,.9)}
+ .slimlist{margin:2px 0 4px}
  .slimrow{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13.5px;
    border-bottom:1px dashed rgba(43,43,36,.10)}
  .slimrow:last-child{border-bottom:none}
@@ -412,6 +420,7 @@
   .center-empty .h{font-size:17px;font-weight:800;color:var(--ink)}
 
   .done{text-align:center;padding:10px 4px 4px}
+  .doneqty{font-size:13px;font-weight:700;color:var(--muted);margin:-2px 0 10px}
   .done .ic{font-size:64px;line-height:1}
   .done .t{font-size:20px;font-weight:800;margin-top:6px}
   .done .amt{font-size:34px;font-weight:800;color:var(--olive);line-height:1.1}
@@ -839,6 +848,20 @@ function renderSet(){
           </div>
           ${b.kind === 'fixed' ? `
           <div class="gr" style="margin-top:7px">
+            <span class="u">限幾多件有特價</span>
+            <select onchange="updBundle(${i}, 'fixedLimit', this.value)">
+              <option value="" ${b.fixedLimit === null || b.fixedLimit === undefined || b.fixedLimit === '' ? 'selected' : ''}>不限件數（全部都用特價）</option>
+              <option value="1" ${Number(b.fixedLimit) === 1 ? 'selected' : ''}>只限 1 件</option>
+              <option value="2" ${Number(b.fixedLimit) === 2 ? 'selected' : ''}>只限 2 件</option>
+              <option value="3" ${Number(b.fixedLimit) === 3 ? 'selected' : ''}>只限 3 件</option>
+              <option value="4" ${Number(b.fixedLimit) === 4 ? 'selected' : ''}>只限 4 件</option>
+              <option value="5" ${Number(b.fixedLimit) === 5 ? 'selected' : ''}>只限 5 件</option>
+              <option value="10" ${Number(b.fixedLimit) === 10 ? 'selected' : ''}>只限 10 件</option>
+              <option value="__n__" ${b.fixedLimit && ![1,2,3,4,5,10].includes(Number(b.fixedLimit)) ? 'selected' : ''}>自己打數字…</option>
+            </select>
+            ${b.fixedLimit && ![1,2,3,4,5,10].includes(Number(b.fixedLimit)) ? `<span class="u">${b.fixedLimit} 件</span>` : ''}
+          </div>
+          <div class="gr" style="margin-top:7px">
             <span class="u">邊樣減價</span>
             <select onchange="updBundle(${i}, 'targetRef', this.value)">
               ${b.items.map(it => {
@@ -890,10 +913,16 @@ function ensurePromo(){
       ));
       b.kind = (b.kind === 'amt' || b.kind === 'fixed') ? b.kind : 'pct';
       b.value = Math.max(0, Number(b.value) || 0);
-      if(b.kind !== 'fixed'){ b.targetId = null; b.targetCat = null; }
-      else if(!b.targetId && !b.targetCat){
-        const last = b.items[b.items.length - 1];
-        if(last.cat) b.targetCat = last.cat; else b.targetId = last.productId;
+      if(b.kind !== 'fixed'){
+        b.targetId = null; b.targetCat = null; b.fixedLimit = null;
+      } else {
+        const fl = b.fixedLimit;
+        b.fixedLimit = (fl === null || fl === undefined || fl === '' || !(Number(fl) > 0))
+          ? null : Math.max(1, Math.floor(Number(fl)));
+        if(!b.targetId && !b.targetCat){
+          const last = b.items[b.items.length - 1];
+          if(last.cat) b.targetCat = last.cat; else b.targetId = last.productId;
+        }
       }
       return b.items.length ? b : null;
     }
@@ -929,7 +958,7 @@ function addBundle(){
   // 預設：第一個貨品買 2 件九折（最常用），可以再加其他貨品做組合
   p.bundles.push({
     items: [{ productId: ps[0].id, qty: 2 }],
-    kind: 'pct', value: 90, targetId: null
+    kind: 'pct', value: 90, targetId: null, fixedLimit: null
   });
   save(); render();
 }
@@ -1017,6 +1046,17 @@ function updBundle(i, key, val){
       if(tp && v > tp.price) v = tp.price;   // 加購價唔可以高過原價
     } else v = Math.round(v);
     b.value = v;
+  } else if(key === 'fixedLimit'){
+    if(val === '__n__'){
+      const ans = prompt('限幾多件有特價？（打數字，例如 6）');
+      if(ans === null){ render(); return; }
+      const n = Math.floor(Number(ans) || 0);
+      b.fixedLimit = n > 0 ? n : null;
+    } else if(val === '' || val === null || val === undefined){
+      b.fixedLimit = null;                 // 無限
+    } else {
+      b.fixedLimit = Math.max(1, Math.floor(Number(val) || 1));
+    }
   } else if(key === 'targetRef'){
     const isCat = String(val).startsWith('cat:');
     const v = String(val).slice(isCat ? 4 : 2);
@@ -1043,6 +1083,7 @@ function updBundle(i, key, val){
           base = tp ? tp.price : 50;
         }
         b.value = Math.max(0, Math.round(base * 0.8));
+        if(b.fixedLimit === undefined) b.fixedLimit = null;
       } else if(val === 'pct'){
         b.value = 90;
       } else {
@@ -1392,15 +1433,21 @@ function calcCart(){
 
     let off = 0;
     if(b.kind === 'fixed'){
-      /* 加購價：觸發後，指定貨品／類別嘅【所有件數】都用特價。
-         例：買手機繩 1 條 → 杯墊每件 $29，買 3 件杯墊就 3 件都 $29。 */
+      /* 加購價：觸發後，指定貨品／類別嘅件數用特價。
+         fixedLimit = null → 無限（所有件數都用特價）
+         fixedLimit = N    → 只限頭 N 件，之後原價 */
       const tPool = b.targetCat
         ? lines.filter(l => catOf(getProduct(l.productId)) === b.targetCat)
         : lines.filter(l => l.productId === b.targetId);
       if(!tPool.length) continue;
+      const lim = (b.fixedLimit === null || b.fixedLimit === undefined || b.fixedLimit === '')
+        ? Infinity : Math.max(0, Math.floor(Number(b.fixedLimit) || 0));
+      let leftLim = lim;
       off = tPool.reduce((a, l) => {
-        const unit = Math.min(l.unitPrice, Math.max(0, Number(b.value) || 0));
-        return a + l.qty * (l.unitPrice - unit);
+        if(leftLim <= 0) return a;
+        const take = Math.min(l.qty, leftLim);
+        leftLim -= take;
+        return a + take * (l.unitPrice - Math.min(l.unitPrice, Math.max(0, Number(b.value) || 0)));
       }, 0);
       if(off <= 0) continue;
     } else if(b.kind === 'amt'){
@@ -1494,6 +1541,15 @@ function itemFullName(it){
   return shortName(p ? p.name : '已刪貨品');
 }
 
+// 加購價限件數：null = 無限；N = 只限頭 N 件
+function limLabel(b){
+  if(b.kind !== 'fixed') return '';
+  const n = b.fixedLimit;
+  if(n === null || n === undefined || n === '') return '（不限件數）';
+  const v = Math.max(0, Math.floor(Number(n) || 0));
+  return v > 0 ? `（只限 ${v} 件）` : '（不限件數）';
+}
+
 function bundleLabel(b){
   const v = Number(b.value || 0);
   const items = (b.items || []);
@@ -1507,13 +1563,13 @@ function bundleLabel(b){
     const others = items.filter(it => !(b.targetCat ? it.cat === b.targetCat : it.productId === b.targetId));
     if(!others.length){
       const self = items[0];
-      return `買 ${tn} ${Number(self && self.qty) || 1} 件 · 每件 ${money(v)}`;
+      return `買 ${tn} ${Number(self && self.qty) || 1} 件 · 每件 ${money(v)}${limLabel(b)}`;
     }
     const cond = others.map(it => {
       const nm = itemName(it);
       return Number(it.qty) > 1 ? `${nm}×${it.qty}` : nm;
     }).join(' ＋ ');
-    return `買 ${cond} → ${tn} 每件 ${money(v)}`;
+    return `買 ${cond} → ${tn} 每件 ${money(v)}${limLabel(b)}`;
   }
   if(b.kind === 'amt') return `${combo} 減 ${money(v)}`;
   return `${combo} ${zheLabel(v)}`;
@@ -1535,6 +1591,7 @@ function paintCart(doneSale){
           <div class="ic">✅</div>
           <div class="t">已收款</div>
           <div class="amt">${money(doneSale.total)}</div>
+          <div class="doneqty">共 ${doneSale.lines.reduce((s,l)=>s+l.qty,0)} 件 · ${doneSale.lines.length} 款</div>
           <div class="doneitems">
             ${doneSale.lines.map(l => `
               <div class="dline">
@@ -1595,10 +1652,22 @@ function paintCart(doneSale){
   const total = calc.total;
   const isPay = cartStep === 'pay';
 
-  const promoBox = calc.hasPromo ? `<div class="promobox">
-      ${calc.bundleSaved > 0 ? `<div class="pr"><div class="k">貨品優惠</div><div class="v">−${money(calc.bundleSaved)}</div></div>` : ''}
+  // 優惠逐條列出（每張組合各自一行，寫明減幾多）
+  const promoRows = [];
+  (calc.applied || []).forEach(a => {
+    if(a.off > 0) promoRows.push({ k: a.desc, v: a.off });
+  });
+  const bundleSum = r2(promoRows.reduce((s, r) => s + r.v, 0));
+  const promoBox = (promoRows.length || calc.orderSaved > 0) ? `<div class="promobox">
+      ${promoRows.length ? `<div class="phead">貨品優惠</div>
+        ${promoRows.map(r => `<div class="pr"><div class="k">· ${esc(r.k)}</div><div class="v">−${money(r.v)}</div></div>`).join('')}
+        ${promoRows.length > 1 ? `<div class="pr psub"><div class="k">貨品優惠合計</div><div class="v">−${money(bundleSum)}</div></div>` : ''}` : ''}
       ${calc.orderSaved > 0 ? `<div class="pr"><div class="k">全單 ${zheLabel(calc.orderZhe)}</div><div class="v">−${money(calc.orderSaved)}</div></div>` : ''}
     </div>` : '';
+
+  // 貨品總數量
+  const totalQty = calc.lines.reduce((s, l) => s + l.qty, 0);
+  const qtyLine = `<div class="qtyline">共 ${totalQty} 件 · ${calc.lines.length} 款</div>`;
 
   const totalRow = `<div class="totalrow">
       <div class="lb">${calc.hasPromo ? `總數 <span class="orig">${money(calc.subtotal)}</span>` : '總數'}</div>
@@ -1609,15 +1678,19 @@ function paintCart(doneSale){
   ov.innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="grab"></div>
-      <h2>${isPay ? '收款' : '今單'}</h2>
+      <h2>${isPay ? '收款' : '核對貨品'}</h2>
+      ${isPay ? '' : qtyLine}
       <div class="sheetbody">
         ${isPay
-          ? `<div class="slimlist">${slimRows}</div>`
+          ? `<div class="payqty">
+               <div class="pq-num">共 ${totalQty} 件</div>
+               <div class="pq-sub">${calc.lines.length} 款貨品${calc.saved > 0 ? ` · 慳咗 ${money(calc.saved)}` : ''}</div>
+             </div>`
           : `${promoBanner()}<div class="lines">${rows}</div>`}
         <div class="warn hidden" id="cartwarn"></div>
       </div>
       <div class="fixedfoot">
-        ${promoBox}
+        ${isPay ? '' : promoBox}
         ${totalRow}
         ${isPay ? `
           <div style="margin-top:12px;font-size:13px;font-weight:700;color:var(--muted)">付款方式</div>
