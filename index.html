@@ -95,6 +95,8 @@
   }
   .card .body{padding:9px 10px 11px}
   .card.noimg .body{padding:14px 12px 13px;position:relative}
+  .card .catline{font-size:11.5px;font-weight:700;color:var(--green);opacity:.9;
+    margin-top:3px;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .card.noimg .nm{height:auto;min-height:2.56em}
   .card .badge.inline{position:static;display:inline-block;margin-bottom:6px;
     font-size:12px;padding:2px 8px}
@@ -1187,6 +1189,7 @@ function sellCard(p){
       ${!hasImg && inCart ? `<div class="badge inline">×${inCart}</div>` : ''}
       ${!hasImg && out ? '<div class="soldtag">賣晒</div>' : ''}
       <div class="nm">${esc(p.name)}</div>
+      ${catOf(p) ? `<div class="catline">${esc(catOf(p))}</div>` : ''}
       <div class="row">
         <div class="price">${money(p.price)}</div>
         ${left !== null ? `<div class="stock ${left<=2?'low':''}">剩 ${left}</div>` : ''}
@@ -1683,7 +1686,10 @@ function paintCart(doneSale){
     return `<div class="line ${p.image ? '' : 'noimg'}">
       ${p.image ? `<div class="th"><img src="${p.image}" alt=""></div>` : ''}
       <div class="info">
-        <div class="n">${esc(l.name)}</div>
+        <div class="n">${esc(l.name)}${(() => {
+          const cc = catOf(getProduct(l.productId));
+          return cc ? ` <span class="dcat">${esc(cc)}</span>` : '';
+        })()}</div>
         <div class="p">${money(l.unitPrice)} × ${l.qty}</div>
       </div>
       <div class="qty">
@@ -1696,9 +1702,11 @@ function paintCart(doneSale){
   }).join('');
 
   // 付款步驟用：細細行，只列貨名、數量、原價（唔阻住付款區）
-  const slimRows = calc.lines.map(l =>
-    `<div class="slimrow"><div class="sn">${esc(l.name)}</div>
-      <div class="sq">×${l.qty}</div><div class="sv">${money(l.gross)}</div></div>`).join('');
+  const slimRows = calc.lines.map(l => {
+    const cc = catOf(getProduct(l.productId));
+    return `<div class="slimrow"><div class="sn">${esc(l.name)}${cc ? ` <span class="dcat">${esc(cc)}</span>` : ''}</div>
+      <div class="sq">×${l.qty}</div><div class="sv">${money(l.gross)}</div></div>`;
+  }).join('');
 
   const total = calc.total;
   const isPay = cartStep === 'pay';
