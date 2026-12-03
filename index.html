@@ -1789,6 +1789,10 @@ function pickPay(el){
   curPay = el.dataset.pay;
   if(curPay !== '現金') cashGiven = 0;
   paintCart();   // 重繪：現金區塊跟付款方式顯示／隱藏
+  // 一撳付款方式即刻彈收款碼俾客人掃（現金除外）
+  if(curPay !== '現金' && QR_PAYS.includes(curPay) && (S.qrCodes || {})[curPay]){
+    showQrFull(curPay);
+  }
 }
 
 function incQty(id){
