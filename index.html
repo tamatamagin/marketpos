@@ -110,17 +110,25 @@
   .line.noimg{padding:9px 0}
   /* ---------- 實收 / 抹毫子 ---------- */
   .payrow{display:flex;align-items:center;gap:8px;width:100%;margin-top:7px;
-    padding:9px 12px;border-radius:11px;border:1.5px dashed rgba(95,103,34,.45);
+    padding:13px 14px;border-radius:11px;border:1.5px dashed rgba(95,103,34,.45);
     background:rgba(95,103,34,.05);font:inherit;text-align:left}
-  .payrow .k{font-size:13px;font-weight:800;color:var(--green);letter-spacing:.03em}
-  .payrow .v{flex:1;text-align:right;font-size:22px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
+  .payrow .k{font-size:14px;font-weight:800;color:var(--green);letter-spacing:.03em}
+  .payrow .v{flex:1;text-align:right;font-size:34px;font-weight:800;color:var(--ink);letter-spacing:-.02em;line-height:1.05}
   .payrow .pen{font-size:14px;color:var(--green);opacity:.8}
   .adjline{font-size:11.5px;font-weight:700;color:var(--danger);text-align:right;margin-top:3px}
   .adjline.up{color:var(--green)}
-  .noretbtn{margin-left:6px;padding:2px 8px;border-radius:8px;border:1.5px solid var(--line);
-    background:#fff;font:inherit;font-size:11.5px;font-weight:800;color:var(--muted)}
-  .noretbtn.on{background:var(--olive);border-color:var(--olive);color:#fff}
+  .noretbig{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:14px 15px;
+    border-radius:13px;border:2px solid var(--line);background:#fff;font:inherit;text-align:left}
+  .noretbig .tick{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:var(--muted);background:#fff}
+  .noretbig .tx{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:.01em}
+  .noretbig .sub{flex:1;text-align:right;font-size:11.5px;font-weight:600;color:var(--muted)}
+  .noretbig.on{border-color:var(--olive);background:rgba(95,103,34,.07)}
+  .noretbig.on .tick{background:var(--olive);border-color:var(--olive);color:#fff}
+  .noretbig.on .tx{color:var(--green)}
+  .noretbig.on .sub{color:var(--green);font-weight:700}
   .changerow.noret .v{font-size:17px;color:var(--green)}
+  .changerow.noret.short .v{color:var(--danger)}
   .roundnote{margin-top:9px;padding:8px 11px;border-radius:10px;font-size:12.5px;font-weight:700;
     background:rgba(157,120,52,.12);color:var(--clay);text-align:center}
   .editamt{text-align:center}
@@ -358,7 +366,7 @@
   .changerow .v.short{color:var(--danger);font-size:20px}
   .totalrow{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
   .totalrow .lb{font-size:16px;font-weight:700}
-  .totalrow .amt{font-size:32px;font-weight:800;color:var(--olive);line-height:1}
+  .totalrow .amt{font-size:22px;font-weight:800;color:var(--olive);line-height:1}
 
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
   .chip{
@@ -1409,8 +1417,10 @@ function cashBlockHtml(total){
   const change = (cashGiven > 0 && !noChange) ? cashGiven - total : null;
   let changeHtml = '';
   if(noChange){
-    changeHtml = `<div class="changerow noret"><div class="k">唔使找續</div>
-      <div class="v">${cashGiven > total ? '收多 ' + money(cashGiven - total) : '啱啱好'}</div></div>`;
+    const extra = r2(cashGiven - total);
+    const tail = cashGiven <= 0 ? '客人唔使找' : (extra > 0 ? '收多 ' + money(extra) : (extra < 0 ? '仲欠 ' + money(Math.abs(extra)) : '啱啱好'));
+    changeHtml = `<div class="changerow noret ${extra < 0 ? 'short' : ''}"><div class="k">實收</div>
+      <div class="v">${tail}</div></div>`;
   } else if(change === null){
     changeHtml = `<div class="changerow"><div class="k">找續</div><div class="v" style="color:var(--muted);font-size:19px">輸入銀碼</div></div>`;
   } else if(change < 0){
@@ -1425,14 +1435,15 @@ function cashBlockHtml(total){
     `<button class="${cashGiven === v ? 'on' : ''}" onclick="setCash(${v})">${v === total ? '啱啱好' : money(v)}</button>`
   ).join('');
   return `<div class="cashblock">
-    <div class="lbl">客人俾幾多（現金）
-      <button class="noretbtn ${noChange ? 'on' : ''}" onclick="toggleNoChange()">
-        ${noChange ? '✓ 唔使找續' : '唔使找續'}
-      </button>
-    </div>
+    <div class="lbl">客人俾幾多（現金）</div>
     <div class="cashchips">${chips}</div>
     <input class="cashin" id="cashin" type="number" inputmode="decimal" min="0" step="1"
       placeholder="或自己打銀碼" value="${cashGiven || ''}" oninput="onCashInput(this.value)">
+    <button class="noretbig ${noChange ? 'on' : ''}" onclick="toggleNoChange()">
+      <span class="tick">${noChange ? '✓' : '○'}</span>
+      <span class="tx">唔使找續</span>
+      <span class="sub">${noChange ? '客人俾多唔使找' : '客人俾多都唔找'}</span>
+    </button>
     ${changeHtml}
   </div>`;
 }
@@ -1486,13 +1497,22 @@ function onCashInput(val){
   const total = cartTotal();
   const row = document.querySelector('#overlay .changerow');
   if(!row) return;
-  const change = cashGiven > 0 ? cashGiven - total : null;
-  if(change === null){
-    row.innerHTML = `<div class="k">找續</div><div class="v" style="color:var(--muted);font-size:19px">輸入銀碼</div>`;
-  } else if(change < 0){
-    row.innerHTML = `<div class="k">仲欠</div><div class="v short">${money(Math.abs(change))}</div>`;
+  if(noChangeOn){
+    // 唔使找續：照樣講清楚收多幾多／仲差幾多
+    const extra = r2(cashGiven - total);
+    row.className = 'changerow noret' + (extra < 0 ? ' short' : '');
+    const tail = cashGiven <= 0 ? '客人唔使找' : (extra > 0 ? '收多 ' + money(extra) : (extra < 0 ? '仲欠 ' + money(Math.abs(extra)) : '啱啱好'));
+    row.innerHTML = `<div class="k">唔使找續</div><div class="v">${tail}</div>`;
   } else {
-    row.innerHTML = `<div class="k">找續</div><div class="v">${money(change)}</div>`;
+    const change = cashGiven > 0 ? cashGiven - total : null;
+    row.className = 'changerow';
+    if(change === null){
+      row.innerHTML = `<div class="k">找續</div><div class="v" style="color:var(--muted);font-size:19px">輸入銀碼</div>`;
+    } else if(change < 0){
+      row.innerHTML = `<div class="k">仲欠</div><div class="v short">${money(Math.abs(change))}</div>`;
+    } else {
+      row.innerHTML = `<div class="k">找續</div><div class="v">${money(change)}</div>`;
+    }
   }
   // 同步快揀 chip 的選中狀態
   document.querySelectorAll('#overlay .cashchips button').forEach(b => b.classList.remove('on'));
