@@ -108,6 +108,25 @@
   .prow.noimg{padding:12px 13px}
   .prow.pick.noimg{grid-template-columns:34px 1fr}
   .line.noimg{padding:9px 0}
+  /* ---------- 開單頁類別篩選（橫向掃） ---------- */
+  .catbar{position:sticky;top:0;z-index:6;background:var(--cream);
+    padding:9px 0 10px;margin:-12px -12px 10px;padding-left:12px;padding-right:12px;
+    border-bottom:1.5px solid var(--line)}
+  .catwrap{position:relative}
+  .catscroll{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+  .catscroll::-webkit-scrollbar{display:none}
+  .catchip{flex:0 0 auto;display:flex;align-items:center;gap:6px;
+    padding:9px 13px;border-radius:11px;border:1.5px solid var(--line);
+    background:#fff;font:inherit;font-size:13.5px;font-weight:800;color:var(--ink);
+    letter-spacing:.01em;white-space:nowrap}
+  .catchip .n{font-size:11px;font-weight:800;color:var(--muted);
+    background:rgba(43,43,36,.07);border-radius:6px;padding:1px 5px;min-width:17px;text-align:center}
+  .catchip.on{background:var(--olive);border-color:var(--olive);color:#fff}
+  .catchip.on .n{color:#fff;background:rgba(255,255,255,.22)}
+  .catfade{position:absolute;right:0;top:0;bottom:2px;width:28px;pointer-events:none;
+    background:linear-gradient(90deg,rgba(243,237,225,0),var(--cream))}
+  .catfade.hide{display:none}
   /* ---------- 實收 / 抹毫子 ---------- */
   .payrow{display:flex;align-items:center;gap:8px;width:100%;margin-top:7px;
     padding:13px 14px;border-radius:11px;border:1.5px dashed rgba(95,103,34,.45);
@@ -117,16 +136,25 @@
   .payrow .pen{font-size:14px;color:var(--green);opacity:.8}
   .adjline{font-size:11.5px;font-weight:700;color:var(--danger);text-align:right;margin-top:3px}
   .adjline.up{color:var(--green)}
-  .noretbig{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:14px 15px;
+  .bagbig{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:14px 15px;min-height:56px;
+    border-radius:13px;border:1.5px solid var(--line);background:#fff;font:inherit;text-align:left}
+  .bagbig .tick{flex:0 0 auto;width:23px;height:23px;border-radius:50%;border:2px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--muted);background:#fff}
+  .bagbig .tx{font-size:15px;font-weight:800;color:var(--ink)}
+  .bagbig .sub{flex:1;text-align:right;font-size:11.5px;font-weight:700;color:var(--muted)}
+  .bagbig.on{border-color:var(--clay);background:rgba(157,120,52,.07)}
+  .bagbig.on .tick{background:var(--clay);border-color:var(--clay);color:#fff}
+  .bagbig.on .tx{color:var(--clay)}
+  .bagbig.on .sub{color:var(--clay)}
+  .bagline{font-size:12px;font-weight:700;color:var(--clay);text-align:right;margin-top:3px}
+  .noretbig{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:14px 15px;min-height:56px;
     border-radius:13px;border:2px solid var(--line);background:#fff;font:inherit;text-align:left}
   .noretbig .tick{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);
     display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:var(--muted);background:#fff}
-  .noretbig .tx{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:.01em}
-  .noretbig .sub{flex:1;text-align:right;font-size:11.5px;font-weight:600;color:var(--muted)}
+  .noretbig .tx{flex:1;font-size:17px;font-weight:800;color:var(--ink);letter-spacing:.01em}
   .noretbig.on{border-color:var(--olive);background:rgba(95,103,34,.07)}
   .noretbig.on .tick{background:var(--olive);border-color:var(--olive);color:#fff}
   .noretbig.on .tx{color:var(--green)}
-  .noretbig.on .sub{color:var(--green);font-weight:700}
   .changerow.noret .v{font-size:17px;color:var(--green)}
   .changerow.noret.short .v{color:var(--danger)}
   .roundnote{margin-top:9px;padding:8px 11px;border-radius:10px;font-size:12.5px;font-weight:700;
@@ -587,7 +615,8 @@ const ALL_PAYS = ['現金','PayMe','轉數快','支付寶','其他'];
 const BLANK = () => ({ products: [], sales: [], stallName: '我的檔口', qrCodes: {},
   enabledPays: ALL_PAYS.slice(), pendingCats: [],
   promo: { orderZhe: 100, bundles: [] },
-  round: { cash: { mode: 'off', unit: 1 }, epay: { mode: 'off', unit: 1 } } });
+  round: { cash: { mode: 'off', unit: 1 }, epay: { mode: 'off', unit: 1 } },
+  quickCats: [] });
 let S = BLANK();
 
 function load(){
@@ -614,6 +643,7 @@ function load(){
           });
           return { cash: one(rd.cash), epay: one(rd.epay) };
         })(),
+        quickCats: Array.isArray(o.quickCats) ? o.quickCats.map(String).filter(Boolean) : [],
         promo: (() => {
           const pr = (o.promo && typeof o.promo === 'object') ? o.promo : {};
           let zhe = Number(pr.orderZhe);
@@ -670,7 +700,7 @@ function remaining(p){
 }
 function summaryFor(key){
   const day = S.sales.filter(s => dkey(s.time) === key);
-  let revenue = 0, items = 0, discount = 0, gross = 0, roundAdj = 0;
+  let revenue = 0, items = 0, discount = 0, gross = 0, roundAdj = 0, bagFee = 0;
   const perP = new Map(), perPay = new Map();
   for(const s of day){
     // 實收 = 單上嘅 total（已扣優惠）；舊單冇 total 就退回原價計
@@ -679,6 +709,7 @@ function summaryFor(key){
     revenue += tot;
     gross += lineGross;
     roundAdj += Number(s.roundAdj) || 0;
+    bagFee += Number(s.bagFee) || 0;
     discount += (s.discount != null) ? s.discount : Math.max(0, lineGross - tot);
     for(const l of s.lines){
       items += l.qty;
@@ -695,7 +726,7 @@ function summaryFor(key){
     perPay.set(pay, b);
   }
   return {
-    key, revenue, gross, discount, roundAdj: r2(roundAdj), orderCount: day.length, itemCount: items,
+    key, revenue, gross, discount, roundAdj: r2(roundAdj), bagFee: r2(bagFee), orderCount: day.length, itemCount: items,
     avgOrder: day.length ? revenue / day.length : 0,
     byProduct: [...perP.values()].sort((a,b) => b.qty - a.qty || b.revenue - a.revenue),
     byPayMethod: [...perPay.values()].sort((a,b) => b.revenue - a.revenue),
@@ -745,6 +776,8 @@ let tab = 'sell';
 let cart = new Map();          // productId -> qty
 let payOverride = null;        // 收款頁手動改實收（null = 用自動計）
 let noChangeOn = false;        // 現金：唔使找續（客人俾多唔找）
+let sellCat = '全部';          // 開單頁類別篩選
+let bagFeeOn = false;          // 膠袋費 +$1
 let summaryDate = todayKey();
 let editingId = null;          // null = 新貨品
 let editImage = null;          // dataURL
@@ -1303,7 +1336,68 @@ function renderSell(){
     </div>`;
     return;
   }
-  v.innerHTML = `<div class="grid">${ps.map(sellCard).join('')}</div>`;
+  const cats = sellCats();
+  const cur = cats.includes(sellCat) ? sellCat : '全部';
+  const shown = cur === '全部' ? ps : ps.filter(p => (catOf(p) || '未分類') === cur);
+  const nOf = c => ps.filter(p => (catOf(p) || '未分類') === c).length;
+  const chip = (c, n) => `<button class="catchip ${cur===c?'on':''}"
+      onclick="setSellCat('${esc(c).replace(/'/g,"\\'")}')">${esc(c)}<span class="n">${n}</span></button>`;
+
+  v.innerHTML = `<div class="catbar"><div class="catwrap">
+      <div class="catscroll" id="catscroll">
+        ${chip('全部', ps.length)}
+        ${cats.map(c => chip(c, nOf(c))).join('')}
+      </div>
+      <div class="catfade" id="catfade"></div>
+    </div></div>
+    <div class="grid">${shown.map(sellCard).join('')}</div>`;
+  paintCatFade();
+  const sc = $('#catscroll');
+  if(sc){
+    sc.onscroll = paintCatFade;
+    // 揀中嘅 chip 自動捲入畫面
+    const on = sc.querySelector('.catchip.on');
+    if(on && cur !== '全部'){
+      const l = on.offsetLeft, r = l + on.offsetWidth;
+      if(l < sc.scrollLeft || r > sc.scrollLeft + sc.clientWidth){
+        sc.scrollLeft = Math.max(0, l - 12);
+      }
+    }
+  }
+}
+
+// 右邊漸變提示：仲有得掃先出
+function paintCatFade(){
+  const sc = $('#catscroll'), fd = $('#catfade');
+  if(!sc || !fd) return;
+  fd.classList.toggle('hide', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2);
+}
+
+// 開單頁有貨嘅類別（按件數多→少）
+function sellCats(){
+  const m = new Map();
+  activeProducts().forEach(p => {
+    const c = catOf(p) || '未分類';
+    m.set(c, (m.get(c) || 0) + 1);
+  });
+  return [...m.keys()].sort((a,b) => (m.get(b)-m.get(a)) || a.localeCompare(b, 'zh-Hant'));
+}
+
+// 常用 chip：設定揀咗嘅優先，唔夠 3 個就補件數多嘅
+function quickCatList(){
+  const have = sellCats();
+  const picked = (Array.isArray(S.quickCats) ? S.quickCats : []).filter(c => have.includes(c));
+  const out = picked.slice(0, 3);
+  for(const c of have){
+    if(out.length >= 3) break;
+    if(!out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
+function setSellCat(c){
+  sellCat = c || '全部';
+  renderSell();
 }
 
 function sellCard(p){
@@ -1343,6 +1437,7 @@ function addToCart(id){
   render();
 }
 
+const BAG_FEE = 1;             // 膠袋費
 const CASH_PRESETS = [100, 200, 500, 1000];
 
 // 只顯示檔主啟用咗嘅付款方式
@@ -1363,6 +1458,7 @@ function openCart(){
   cashGiven = 0;
   payOverride = null;
   noChangeOn = false;
+  bagFeeOn = false;
   cartStep = 'items';
   paintCart();
 }
@@ -1414,6 +1510,7 @@ function showQrFull(method){
 // 找續區塊：快揀紙幣 + 手動輸入 + 即時找錢
 function cashBlockHtml(total){
   const noChange = !!noChangeOn;
+  const bagOn = !!bagFeeOn;
   const change = (cashGiven > 0 && !noChange) ? cashGiven - total : null;
   let changeHtml = '';
   if(noChange){
@@ -1439,10 +1536,14 @@ function cashBlockHtml(total){
     <div class="cashchips">${chips}</div>
     <input class="cashin" id="cashin" type="number" inputmode="decimal" min="0" step="1"
       placeholder="或自己打銀碼" value="${cashGiven || ''}" oninput="onCashInput(this.value)">
+    <button class="bagbig ${bagOn ? 'on' : ''}" onclick="toggleBag()">
+      <span class="tick">${bagOn ? '✓' : '○'}</span>
+      <span class="tx">膠袋費</span>
+      <span class="sub">${bagOn ? `已加 ${money(BAG_FEE)}` : `+${money(BAG_FEE)}`}</span>
+    </button>
     <button class="noretbig ${noChange ? 'on' : ''}" onclick="toggleNoChange()">
       <span class="tick">${noChange ? '✓' : '○'}</span>
       <span class="tx">唔使找續</span>
-      <span class="sub">${noChange ? '客人俾多唔使找' : '客人俾多都唔找'}</span>
     </button>
     ${changeHtml}
   </div>`;
@@ -1455,6 +1556,11 @@ function setCash(v){
 
 function toggleNoChange(){
   noChangeOn = !noChangeOn;
+  paintCart();
+}
+
+function toggleBag(){
+  bagFeeOn = !bagFeeOn;
   paintCart();
 }
 
@@ -1859,6 +1965,7 @@ function paintCart(doneSale){
                 <div class="cv">−${money(doneSale.orderSaved)}</div></div>` : ''}
               <div class="crow tot"><div class="ck">實收</div><div class="cv">${money(doneSale.total)}</div></div>
             </div>` : ''}
+          ${doneSale.bagFee ? `<div class="roundnote">膠袋費 +${money(doneSale.bagFee)}</div>` : ''}
           ${doneSale.roundAdj ? `
             <div class="roundnote">${doneSale.roundMode === 'manual' ? '手動改實收'
               : (doneSale.roundAdj > 0 ? '進多' : '抹咗') + ' ' + money(Math.abs(doneSale.roundAdj))}
@@ -1909,7 +2016,8 @@ function paintCart(doneSale){
       <div class="sq">×${l.qty}</div><div class="sv">${money(l.gross)}</div></div>`;
   }).join('');
 
-  const total = calc.total;
+  const bag = bagFeeOn ? BAG_FEE : 0;
+  const total = r2(calc.total + bag);
   const isPay = cartStep === 'pay';
 
   // 實收：按付款方式自動抹毫子，容許手動改
@@ -1939,6 +2047,7 @@ function paintCart(doneSale){
       <div class="amt">${money(total)}</div>
     </div>
     ${calc.hasPromo ? `<div class="savedline">慳咗 ${money(calc.saved)}</div>` : ''}
+    ${bag > 0 ? `<div class="bagline">+ 膠袋 ${money(bag)}</div>` : ''}
     ${isPay ? `<button class="payrow" onclick="editPayAmt()">
       <span class="k">實收</span>
       <span class="v">${money(payAmt)}</span>
@@ -1999,7 +2108,7 @@ function promoBanner(){
 function pickPay(el){
   curPay = el.dataset.pay;
   payOverride = null;             // 換付款方式 → 實收重新自動計
-  if(curPay !== '現金'){ cashGiven = 0; noChangeOn = false; }
+  if(curPay !== '現金'){ cashGiven = 0; noChangeOn = false; bagFeeOn = false; }
   paintCart();   // 重繪：現金區塊跟付款方式顯示／隱藏
   // 一撳付款方式即刻彈收款碼俾客人掃（現金除外）
   if(curPay !== '現金' && QR_PAYS.includes(curPay) && (S.qrCodes || {})[curPay]){
@@ -2036,13 +2145,15 @@ function checkout(){
     cat: catOf(getProduct(l.productId)) || '',
     gross: l.gross, discount: l.lineOff, net: l.net
   }));
-  const total = calc.total;
+  const bag = bagFeeOn ? BAG_FEE : 0;
+  const total = r2(calc.total + bag);
   const auto = roundFor(curPay, total);
   const paid = (payOverride !== null) ? r2(payOverride) : auto.amount;   // 實收
   const adj = r2(paid - total);                                          // 抹／進
   const sale = {
     id: uuid(), time: Date.now(), lines,
     payMethod: curPay, note: '', total: paid,
+    bagFee: bag,
     calcTotal: total,
     roundAdj: adj,
     roundMode: payOverride !== null ? 'manual' : auto.mode,
@@ -2552,6 +2663,7 @@ function renderSum(){
           ${(sl.promos && sl.promos.length) ? sl.promos.map(pr => `<div>· ${esc(promoDesc(pr))}${promoOff(pr) > 0 ? `　−${money(promoOff(pr))}` : ''}</div>`).join('') : ''}
           ${sl.orderZhe && sl.orderZhe < 100 ? `<div>· 全單 ${zheLabel(sl.orderZhe)}　−${money(sl.orderSaved || 0)}</div>` : ''}
         </div>` : ''}
+        ${sl.bagFee ? `<div style="font-size:12px;color:var(--clay);margin-top:3px;font-weight:700">膠袋費 +${money(sl.bagFee)}</div>` : ''}
         ${sl.roundAdj ? `<div style="font-size:12px;color:var(--clay);margin-top:3px;font-weight:700">${sl.roundMode==='manual'?'手動改實收':'抹毫子'} ${sl.roundAdj>0?'+':'−'}${money(Math.abs(sl.roundAdj))}</div>` : ''}
         ${sl.noChange ? `<div style="font-size:12px;color:var(--green);margin-top:3px;font-weight:700">唔使找續${sl.cashGiven?`（收 ${money(sl.cashGiven)}）`:''}</div>` : ''}
         ${sl.change != null ? `<div style="font-size:12px;color:var(--muted);margin-top:3px">收 ${money(sl.cashGiven)} · 找 ${money(sl.change)}</div>` : ''}
@@ -2585,6 +2697,7 @@ function renderSum(){
       <div class="r"><div class="nm">原價總數</div><div class="v" style="color:var(--muted)">${money(s.gross)}</div></div>
       <div class="r"><div class="nm">優惠減咗</div><div class="v b" style="color:var(--danger)">−${money(s.discount)}</div></div>
       <div class="r"><div class="nm">實收</div><div class="v b">${money(s.revenue)}</div></div>
+      ${s.bagFee ? `<div class="r"><div class="nm">膠袋費</div><div class="v" style="color:var(--clay)">+${money(s.bagFee)}</div></div>` : ''}
       ${s.roundAdj ? `<div class="r"><div class="nm">抹毫子</div><div class="v" style="color:${s.roundAdj>0?'var(--green)':'var(--danger)'}">${s.roundAdj>0?'+':'−'}${money(Math.abs(s.roundAdj))}</div></div>` : ''}
     </div>` : ''}
 
@@ -2626,6 +2739,9 @@ function reportText(){
   L.push(`單數：${s.orderCount}　件數：${s.itemCount}　平均單：${money(s.avgOrder)}`);
   if(s.discount > 0){
     L.push(`原價：${money(s.gross)}　優惠減：−${money(s.discount)}`);
+  }
+  if(s.bagFee){
+    L.push(`膠袋費：+${money(s.bagFee)}`);
   }
   if(s.roundAdj){
     L.push(`抹毫子：${s.roundAdj>0?'+':'−'}${money(Math.abs(s.roundAdj))}（實收 ${money(s.revenue)}）`);
