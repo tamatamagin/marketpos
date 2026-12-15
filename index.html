@@ -811,7 +811,7 @@ function save(){
     localStorage.setItem(KEY, JSON.stringify(S));
     return true;
   }catch(e){
-    toast('儲存空間滿：試下刪走幾張相或舊單');
+    toast(lang==='en'?'Storage full: remove some photos or old sales':'儲存空間滿：試下刪走幾張相或舊單');
     return false;
   }
 }
@@ -971,13 +971,13 @@ function render(){
     console.error('render 出錯', tab, e);
     const v = $('#view');
     if(v) v.innerHTML = `<div class="setsec" style="margin-top:14px">
-      <h3 style="color:var(--danger)">呢頁畫唔到</h3>
+      <h3 style="color:var(--danger)">${lang==='en'?'This page failed to render':'呢頁畫唔到'}</h3>
       <div style="font-size:13px;line-height:1.6;word-break:break-all">
-        分頁：<b>${esc(tab)}</b><br>
-        錯誤：<code style="font-size:12px">${esc(String(e && e.message || e))}</code>
+        ${lang==='en'?`Tab: <b>${esc(tab)}</b><br>Error: <code style="font-size:12px">${esc(String(e && e.message || e))}</code>`
+          :`分頁：<b>${esc(tab)}</b><br>錯誤：<code style="font-size:12px">${esc(String(e && e.message || e))}</code>`}
       </div>
-      <button class="btn-ghost" style="margin-top:10px" onclick="exportData()">先匯出備份</button>
-      <div class="hint" style="margin-top:8px">將呢個畫面影俾我，就知係邊件資料出事。</div>
+      <button class="btn-ghost" style="margin-top:10px" onclick="exportData()">${lang==='en'?'Export a backup first':'先匯出備份'}</button>
+      <div class="hint" style="margin-top:8px">${lang==='en'?'Screenshot this and send it to identify the bad data.':'將呢個畫面影俾我，就知係邊件資料出事。'}</div>
     </div>`;
   }
   try{ renderBottom(); }catch(e){ console.error('renderBottom 出錯', e); }
@@ -1096,7 +1096,7 @@ function setRound(key, field, val){
     if(!ROUND_MODES[val]) return;
     S.round[key].mode = val;
   }
-  save(); renderSet(); toast('已更新抹毫子設定');
+  save(); renderSet(); toast(lang==='en'?'Rounding updated':'已更新抹毫子設定');
 }
 
 function renderSet(){
@@ -1144,7 +1144,7 @@ function renderSet(){
       <h3>${T('payMethods')}</h3>
       <div class="hint">${lang==='en'?'Unticked methods are hidden when selling.':'唔剔嘅方式，開單時唔會顯示。'}</div>
       ${payRows}
-      ${onlyOne ? '<div class="note">至少要啟用一種付款方式。</div>' : ''}
+      ${onlyOne ? `<div class="note">${lang==='en'?'Enable at least one payment method.':'至少要啟用一種付款方式。'}</div>` : ''}
     </div>
 
     <div class="setsec">
@@ -1329,7 +1329,7 @@ function setOrderZhe(v){
 
 function addBundle(){
   const ps = activeProducts();
-  if(!ps.length){ toast('先加貨品'); return; }
+  if(!ps.length){ toast(lang==='en'?'Add products first':'先加貨品'); return; }
   const p = ensurePromo();
   // 預設：第一個貨品買 2 件九折（最常用），可以再加其他貨品做組合
   p.bundles.push({
@@ -1344,11 +1344,11 @@ function addItem(i){
   const b = p.bundles[i];
   if(!b) return;
   const ps = activeProducts();
-  if(!ps.length){ toast('先加貨品'); return; }
+  if(!ps.length){ toast(lang==='en'?'Add products first':'先加貨品'); return; }
   // 揀一項未加入嘅（先試貨品；全部用過就提示）
   const usedP = new Set(b.items.filter(it => it.productId).map(it => it.productId));
   const free = ps.find(x => !usedP.has(x.id));
-  if(!free){ toast('所有貨品都已經加入'); return; }
+  if(!free){ toast(lang==='en'?'All products already added':'所有貨品都已經加入'); return; }
   b.items.push({ productId: free.id, qty: 1 });
   save(); render();
 }
@@ -1357,7 +1357,7 @@ function delItem(i, k){
   const p = ensurePromo();
   const b = p.bundles[i];
   if(!b || !b.items) return;
-  if(b.items.length <= 1){ toast('組合至少要有一項'); return; }
+  if(b.items.length <= 1){ toast(lang==='en'?'Bundle needs at least one item':'組合至少要有一項'); return; }
   const gone = b.items[k];
   b.items.splice(k, 1);
   // 減價對象冇咗 → 退回第一項
@@ -1383,7 +1383,7 @@ function updItem(i, k, key, val){
     const v = String(val).slice(isCat ? 4 : 2);
     // 唔好同組合內另一項重複
     if(b.items.some((x, idx) => idx !== k && (isCat ? x.cat === v : x.productId === v))){
-      toast('呢一項已經喺組合入面'); render(); return;
+      toast(lang==='en'?'Already in this bundle':'呢一項已經喺組合入面'); render(); return;
     }
     if(isCat){ it.cat = v; delete it.productId; }
     else { it.productId = v; delete it.cat; }
@@ -1424,7 +1424,7 @@ function updBundle(i, key, val){
     b.value = v;
   } else if(key === 'fixedLimit'){
     if(val === '__n__'){
-      const ans = prompt('限幾多件有特價？（打數字，例如 6）');
+      const ans = prompt(lang==='en'?'How many at special price? (type a number, e.g. 6)':'限幾多件有特價？（打數字，例如 6）');
       if(ans === null){ render(); return; }
       const n = Math.floor(Number(ans) || 0);
       b.fixedLimit = n > 0 ? n : null;
@@ -1473,7 +1473,7 @@ function updBundle(i, key, val){
 function delBundle(i){
   const p = ensurePromo();
   p.bundles.splice(i, 1);
-  save(); render(); toast('已刪除優惠');
+  save(); render(); toast(lang==='en'?'Deal removed':'已刪除優惠');
 }
 
 function togglePay(method, on){
@@ -1481,7 +1481,7 @@ function togglePay(method, on){
   if(on){
     if(!cur.includes(method)) cur.push(method);
   } else {
-    if(cur.length <= 1){ toast('至少要啟用一種付款方式'); render(); return; }
+    if(cur.length <= 1){ toast(lang==='en'?'Enable at least one payment method':'至少要啟用一種付款方式'); render(); return; }
     cur = cur.filter(m => m !== method);
   }
   S.enabledPays = ALL_PAYS.filter(m => cur.includes(m));
@@ -1632,6 +1632,8 @@ function openCart(){
 /* ---------- 收款碼 ---------- */
 const QR_PAYS = ['PayMe','轉數快','支付寶'];
 const PAY_LABEL = { 'PayMe':'PayMe', '轉數快':'轉數快 FPS', '支付寶':'支付寶 Alipay' };
+const PAY_LABEL_EN = { 'PayMe':'PayMe', '轉數快':'FPS', '支付寶':'AlipayHK' };
+const payLabel = m => (lang === 'en' ? (PAY_LABEL_EN[m] || m) : (PAY_LABEL[m] || m));
 
 function qrBlockHtml(method){
   if(!QR_PAYS.includes(method)) return '';
@@ -1639,13 +1641,13 @@ function qrBlockHtml(method){
   if(qr){
     return `<button class="qrshow" onclick="showQrFull('${method}')">
       <span class="ic">▦</span>
-      <span class="tx">顯示 ${esc(PAY_LABEL[method] || method)} 收款碼俾客人掃</span>
+      <span class="tx">${lang==='en'?`Show ${esc(enPayLabel(method))} QR for customers to scan`:`顯示 ${esc(PAY_LABEL[method] || method)} 收款碼俾客人掃`}</span>
       <span class="ar">›</span>
     </button>`;
   }
   return `<button class="qrshow empty" onclick="closeOverlay(); tab='prod'; render(); openQrSettings();">
     <span class="ic">＋</span>
-    <span class="tx">仲未有${esc(method)}收款碼 · 撳呢度設定</span>
+    <span class="tx">${lang==='en'?`No ${esc(enPayLabel(method))} QR yet · tap to set up`:`仲未有${esc(method)}收款碼 · 撳呢度設定`}</span>
     <span class="ar">›</span>
   </button>`;
 }
@@ -1658,17 +1660,17 @@ function showQrFull(method){
   overlayOpen = true;
   $('#overlay').innerHTML = `<div class="qrfull">
     <div class="qftop">
-      <div class="qfl">${esc(PAY_LABEL[method] || method)}</div>
-      <button class="qfclose" onclick="paintCart()" title="返回">✕</button>
+      <div class="qfl">${esc(lang==='en'?enPayLabel(method):(PAY_LABEL[method] || method))}</div>
+      <button class="qfclose" onclick="paintCart()" title="${T('back')}">✕</button>
     </div>
     <div class="qfb">
       <div class="qftotal">${money(total)}</div>
-      <img class="qfbimg" src="${qr}" alt="${esc(method)} 收款碼">
-      <div class="qfhint">請客人掃碼付款</div>
+      <img class="qfbimg" src="${qr}" alt="${esc(method)} ${lang==='en'?'QR':'收款碼'}">
+      <div class="qfhint">${T('qrHint')}</div>
     </div>
     <div class="qfbtns">
-      <button class="qfback" onclick="paintCart()">‹ 返回</button>
-      <button class="qfok" onclick="checkout()">確認收款</button>
+      <button class="qfback" onclick="paintCart()">‹ ${T('back')}</button>
+      <button class="qfok" onclick="checkout()">${T('confirmPay')}</button>
     </div>
   </div>`;
 }
@@ -1737,19 +1739,19 @@ function editPayAmt(){
   $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="grab"></div>
-      <h2>改實收金額</h2>
+      <h2>${lang==='en'?'Edit actual amount':'改實收金額'}</h2>
       <div class="sheetbody">
         <div class="editamt">
-          <div class="lb">原本總數</div>
+          <div class="lb">${lang==='en'?'Original total':'原本總數'}</div>
           <div class="was">${money(cartTotal())}</div>
           <input class="amtin" id="amtin" type="number" inputmode="decimal" min="0" step="0.1"
-            value="${cur}" placeholder="打實收銀碼">
-          <div class="hint">打幾多就收幾多（可以少過總數，例如抹毫子）</div>
+            value="${cur}" placeholder="${lang==='en'?'Enter amount':'打實收銀碼'}">
+            <div class="hint">${lang==='en'?'Charge whatever you enter (can be less than total, e.g. rounding)':'打幾多就收幾多（可以少過總數，例如抹毫子）'}</div>
         </div>
       </div>
       <div class="rowbtns">
-        <button class="btn-ghost" onclick="payOverride=null;paintCart()">還原自動</button>
-        <button class="btn-main" onclick="applyPayAmt()">套用</button>
+        <button class="btn-ghost" onclick="payOverride=null;paintCart()">${lang==='en'?'Reset to auto':'還原自動'}</button>
+        <button class="btn-main" onclick="applyPayAmt()">${lang==='en'?'Apply':'套用'}</button>
       </div>
     </div>
   </div>`;
@@ -1773,17 +1775,19 @@ function onCashInput(val){
     // 唔使找續：照樣講清楚收多幾多／仲差幾多
     const extra = r2(cashGiven - total);
     row.className = 'changerow noret' + (extra < 0 ? ' short' : '');
-    const tail = cashGiven <= 0 ? '客人唔使找' : (extra > 0 ? '收多 ' + money(extra) : (extra < 0 ? '仲欠 ' + money(Math.abs(extra)) : '啱啱好'));
-    row.innerHTML = `<div class="k">唔使找續</div><div class="v">${tail}</div>`;
+    const tail = cashGiven <= 0 ? (lang==='en'?'No change needed':'客人唔使找')
+      : (extra > 0 ? (lang==='en'?`Over by `:'收多 ') + money(extra)
+      : (extra < 0 ? (lang==='en'?`Still short `:'仲欠 ') + money(Math.abs(extra)) : (lang==='en'?'Exact':'啱啱好')));
+    row.innerHTML = `<div class="k">${T('noChange')}</div><div class="v">${tail}</div>`;
   } else {
     const change = cashGiven > 0 ? cashGiven - total : null;
     row.className = 'changerow';
     if(change === null){
-      row.innerHTML = `<div class="k">找續</div><div class="v" style="color:var(--muted);font-size:19px">輸入銀碼</div>`;
+      row.innerHTML = `<div class="k">${T('change')}</div><div class="v" style="color:var(--muted);font-size:19px">${lang==='en'?'Enter amount':'輸入銀碼'}</div>`;
     } else if(change < 0){
-      row.innerHTML = `<div class="k">仲欠</div><div class="v short">${money(Math.abs(change))}</div>`;
+      row.innerHTML = `<div class="k">${T('short')}</div><div class="v short">${money(Math.abs(change))}</div>`;
     } else {
-      row.innerHTML = `<div class="k">找續</div><div class="v">${money(change)}</div>`;
+      row.innerHTML = `<div class="k">${T('change')}</div><div class="v">${money(change)}</div>`;
     }
   }
   // 同步快揀 chip 的選中狀態
@@ -2260,29 +2264,31 @@ function paintCart(doneSale){
   });
   const bundleSum = r2(promoRows.reduce((s, r) => s + r.v, 0));
   const promoBox = (promoRows.length || calc.orderSaved > 0) ? `<div class="promobox">
-      ${promoRows.length ? `<div class="phead">貨品優惠</div>
+      ${promoRows.length ? `<div class="phead">${lang==='en'?'Item deals':'貨品優惠'}</div>
         ${promoRows.map(r => `<div class="pr"><div class="k">· ${esc(r.k)}</div><div class="v">−${money(r.v)}</div></div>`).join('')}
-        ${promoRows.length > 1 ? `<div class="pr psub"><div class="k">貨品優惠合計</div><div class="v">−${money(bundleSum)}</div></div>` : ''}` : ''}
+        ${promoRows.length > 1 ? `<div class="pr psub"><div class="k">${lang==='en'?'Item deals total':'貨品優惠合計'}</div><div class="v">−${money(bundleSum)}</div></div>` : ''}` : ''}
       ${calc.orderSaved > 0 ? `<div class="pr"><div class="k">${orderLabel()} ${zheLabel(calc.orderZhe)}</div><div class="v">−${money(calc.orderSaved)}</div></div>` : ''}
     </div>` : '';
 
   // 貨品總數量
   const totalQty = calc.lines.reduce((s, l) => s + l.qty, 0);
-  const qtyLine = `<div class="qtyline">共 ${totalQty} 件 · ${calc.lines.length} 款</div>`;
+  const qtyLine = `<div class="qtyline">${lang==='en'
+    ? `${totalQty} items · ${calc.lines.length} ${calc.lines.length===1?'type':'types'}`
+    : `共 ${totalQty} 件 · ${calc.lines.length} 款`}</div>`;
 
   const totalRow = `<div class="totalrow">
       <div class="lb">${calc.hasPromo ? `${T('total')} <span class="orig">${money(calc.subtotal)}</span>` : T('total')}</div>
       <div class="amt">${money(total)}</div>
     </div>
     ${calc.hasPromo ? `<div class="savedline">${lang==='en'?'Saved':'慳咗'} ${money(calc.saved)}</div>` : ''}
-    ${bag > 0 ? `<div class="bagline">+ 膠袋 ${money(bag)}</div>` : ''}
+    ${bag > 0 ? `<div class="bagline">+ ${lang==='en'?'Bag':'膠袋'} ${money(bag)}</div>` : ''}
     ${isPay ? `<button class="payrow" onclick="editPayAmt()">
       <span class="k">${T('actual')}</span>
       <span class="v">${money(payAmt)}</span>
       <span class="pen">✎</span>
     </button>
     ${adj !== 0 ? `<div class="adjline ${adj > 0 ? 'up' : ''}">
-      ${adj > 0 ? '進多' : '抹咗'} ${money(Math.abs(adj))}${payOverride !== null ? '（手動）' : `（${roundLabel(roundCfg()[curPay === '現金' ? 'cash' : 'epay'])}）`}
+      ${adj > 0 ? (lang==='en'?'Rounded up ':'進多') : (lang==='en'?'Rounded off ':'抹咗')} ${money(Math.abs(adj))}${payOverride !== null ? (lang==='en'?' (manual)':'（手動）') : `（${roundLabel(roundCfg()[curPay === '現金' ? 'cash' : 'epay'])}）`}
     </div>` : ''}` : ''}`;
 
   ov.innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
@@ -2329,9 +2335,9 @@ function promoBanner(){
   const c = calcCart();
   if(!c.hasPromo) return '';
   const bits = [];
-  if(c.bundleSaved > 0) bits.push('貨品優惠');
+  if(c.bundleSaved > 0) bits.push(lang==='en'?'Item deals':'貨品優惠');
   if(c.orderSaved > 0) bits.push(orderLabel() + ' ' + zheLabel(c.orderZhe));
-  return `<div class="promobanner">🎉 ${bits.join(' + ')} · 慳 ${money(c.saved)}</div>`;
+  return `<div class="promobanner">🎉 ${bits.join(' + ')} · ${lang==='en'?`Saved `:'慳 '}${money(c.saved)}</div>`;
 }
 
 function pickPay(el){
@@ -2351,7 +2357,9 @@ function incQty(id){
   const left = remaining(p);
   if(left !== null && q + 1 > left){
     const w = $('#cartwarn');
-    w.textContent = `「${p.name}」只餘 ${left} 件`;
+    w.textContent = lang==='en'
+      ? `Only ${left} left of "${nameOf(p)}"`
+      : `「${p.name}」只餘 ${left} 件`;
     w.classList.remove('hidden');
     return;
   }
@@ -2430,7 +2438,7 @@ function renderProd(){
            <div>${lang==='en'?'Tap "New product" bottom-right to add name, price, quantity and photo':'撳右下「新貨品」加入名稱、價錢、數量同相片'}</div>
          </div>`}
       ${(ar.length && !delMode) ? `
-        <button class="btn-ghost" style="margin-top:4px" onclick="toggleArchived()">已收起 (${ar.length}) ▾</button>
+        <button class="btn-ghost" style="margin-top:4px" onclick="toggleArchived()">${lang==='en'?`Hidden (${ar.length}) ▾`:`已收起 (${ar.length}) ▾`}</button>
         <div id="archived" class="plist hidden">${ar.map(p => prodRow(p, true)).join('')}</div>` : ''}
       <div style="height:${delMode ? 150 : 86}px"></div>
     </div>
@@ -2445,7 +2453,7 @@ function renderProd(){
         <div class="drow">
           <button class="btn-ghost" onclick="toggleDelMode()">${T('cancel')}</button>
           <button class="btn-del" ${delPick.size ? '' : 'disabled'} onclick="deletePicked()">
-            刪除 ${delPick.size || ''} 件
+            ${lang==='en'?`Delete ${delPick.size || ''}`:`刪除 ${delPick.size || ''} 件`}
           </button>
         </div>
       </div>` : `
@@ -2478,10 +2486,10 @@ function prodRow(p, dim){
     </div>
     <div class="acts">
       ${dim
-        ? `<button onclick="restoreProduct('${p.id}')" title="放回">↩</button>`
-        : (p.stock != null ? `<button onclick="resetStock('${p.id}')" title="重設剩貨">🔄</button>` : '')}
-      ${dim ? '' : `<button onclick="archiveProduct('${p.id}')" title="收起">📦</button>`}
-      <button onclick="deleteProduct('${p.id}')" title="刪除">🗑</button>
+        ? `<button onclick="restoreProduct('${p.id}')" title="${lang==='en'?'Restore':'放回'}">↩</button>`
+        : (p.stock != null ? `<button onclick="resetStock('${p.id}')" title="${lang==='en'?'Reset stock':'重設剩貨'}">🔄</button>` : '')}
+      ${dim ? '' : `<button onclick="archiveProduct('${p.id}')" title="${lang==='en'?'Archive':'收起'}">📦</button>`}
+      <button onclick="deleteProduct('${p.id}')" title="${T('delete')}">🗑</button>
     </div>
   </div>`;
 }
@@ -2506,9 +2514,9 @@ function paintQrSettings(){
         <div class="st ${qr ? 'ok' : ''}">${qr ? (lang==='en'?'✓ Set — shown to customers when selling':'✓ 已設定，開單時俾客人掃') : (lang==='en'?'Not set':'未設定')}</div>
       </div>
       <button class="iconbtn" style="background:rgba(95,103,34,.1);color:var(--olive)"
-        onclick="pickQr('${m}')" title="上載收款碼">${qr ? '🔄' : '＋'}</button>
+        onclick="pickQr('${m}')" title="${lang==='en'?'Upload QR':'上載收款碼'}">${qr ? '🔄' : '＋'}</button>
       ${qr ? `<button class="iconbtn" style="background:rgba(176,58,58,.1);color:var(--danger)"
-        onclick="removeQr('${m}')" title="移除">✕</button>` : ''}
+        onclick="removeQr('${m}')" title="${T('delete')}">✕</button>` : ''}
     </div>`;
   }).join('');
 
@@ -2544,9 +2552,9 @@ function pickQr(method){
 }
 
 async function removeQr(method){
-  if(!confirm(`移除 ${PAY_LABEL[method] || method} 收款碼？`)) return;
+  if(!confirm(lang==='en'?`Remove the ${payLabel(method)} QR code?`:`移除 ${PAY_LABEL[method] || method} 收款碼？`)) return;
   delete S.qrCodes[method];
-  save(); paintQrSettings(); toast('已移除');
+  save(); paintQrSettings(); toast(lang==='en'?'Removed':'已移除');
 }
 
 function openBackup(){
@@ -2567,8 +2575,10 @@ function paintBackup(){
       <h2>${T('backup')}</h2>
       <div style="font-size:14px;color:var(--muted);line-height:1.6">
         ${lang==='en'?`${S.products.length} products · ${S.sales.length} sales`:`貨品 ${S.products.length} 件 · 單據 ${S.sales.length} 張`}<br>
-        相片 ${withImg} 張 · 已用 ${sizeTxt}（約 ${pct}%）
-        ${pct >= 80 ? '<br><b style="color:var(--danger)">接近上限：下載備份，或刪走舊單／大相</b>' : ''}
+        ${lang==='en'
+          ? `Photos ${withImg} · ${sizeTxt} used (${pct}%)`
+          : `相片 ${withImg} 張 · 已用 ${sizeTxt}（約 ${pct}%）`}
+        ${pct >= 80 ? `<br><b style="color:var(--danger)">${lang==='en'?'Near the cap: download a backup, or remove old sales/photos':'接近上限：下載備份，或刪走舊單／大相'}</b>` : ''}
       </div>
       <div style="font-size:13px;color:var(--muted);margin-top:10px;line-height:1.55">
         ${lang==='en'?'Data stays in this browser. Switching phone or clearing data? Download a backup.':'資料只存喺呢部機嘅瀏覽器。換電話、清瀏覽器資料、或者想留底，就下載備份檔。'}
@@ -2596,7 +2606,7 @@ function paintEditor(p){
       <div class="grab"></div>
       <h2>${p ? (lang==='en'?'Edit product':'改貨品') : (lang==='en'?'New product':'新貨品')}</h2>
       <div class="pick" onclick="pickImage()" id="pickbox">
-        ${editImage ? `<img src="${editImage}" alt="">` : `<div class="hint">📷 撳一下揀相片<br><span style="font-size:12px">（可揀相簿或即場影）</span></div>`}
+        ${editImage ? `<img src="${editImage}" alt="">` : `<div class="hint">📷 ${lang==='en'?'Tap to choose a photo':'撳一下揀相片'}<br><span style="font-size:12px">（可揀相簿或即場影）</span></div>`}
       </div>
       <div style="display:flex;justify-content:flex-end;gap:6px">
         ${editImage ? `<button class="btn-ghost" style="flex:0 0 auto;padding:8px 14px;font-size:13.5px" onclick="dropImage()">移除相片</button>` : ''}
@@ -2611,7 +2621,7 @@ function paintEditor(p){
           <option value="">${lang==='en'?'(none)':'（冇類別）'}</option>
           ${allCats().map(c =>
             `<option value="${esc(c)}" ${p && p.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-          <option value="__new__">＋ 新類別…</option>
+          <option value="__new__">＋ ${lang==='en'?'New category…':'新類別…'}</option>
         </select></div>
       <div class="field"><label>${lang==='en'?'Category (EN, optional)':'類別（英文，可留空）'}</label>
         <input type="text" id="f-caten" value="${p ? esc(p.catEn || '') : ''}"
@@ -2660,26 +2670,26 @@ $('#filepick').addEventListener('change', async e => {
       const b = document.createElement('button');
       b.className = 'btn-ghost';
       b.style.cssText = 'flex:0 0 auto;padding:8px 14px;font-size:13.5px';
-      b.textContent = '移除相片';
+      b.textContent = lang==='en'?'Remove photo':'移除相片';
       b.onclick = dropImage;
       wrap.appendChild(b);
     }
   }catch(err){
-    toast('讀唔到張相，試另一張');
+    toast(lang==='en'?"Couldn't read that photo, try another":'讀唔到張相，試另一張');
   }
 });
 
 function dropImage(){
   editImage = null;
   const box = $('#pickbox');
-  if(box) box.innerHTML = `<div class="hint">📷 撳一下揀相片<br><span style="font-size:12px">（可揀相簿或即場影）</span></div>`;
+  if(box) box.innerHTML = `<div class="hint">📷 ${lang==='en'?'Tap to choose a photo':'撳一下揀相片'}<br><span style="font-size:12px">${lang==='en'?'(pick from library or take one)':'（可揀相簿或即場影）'}</span></div>`;
   const b = $('.btn-ghost[onclick="dropImage()"]');
   if(b) b.remove();
 }
 
 // 組合編輯器入面「＋ 新類別…」：用一個小 dialog 打名
 function openNewCatPrompt(i, k){
-  const name = prompt('新類別名（例如：中東皂）');
+  const name = prompt(lang==='en'?'New category name (e.g. Soap)':'新類別名（例如：中東皂）');
   if(name === null) { render(); return; }        // 取消 → 重畫，還原選項
   const clean = String(name).trim().replace(/\s+/g, ' ');
   if(!clean){ render(); return; }
@@ -2693,7 +2703,7 @@ function openNewCatPrompt(i, k){
   const b = ensurePromo().bundles[i];
   if(b && b.items[k]){
     const dup = b.items.some((x, idx) => idx !== k && x.cat === finalName);
-    if(dup){ toast('呢個類別已經喺組合入面'); render(); return; }
+    if(dup){ toast(lang==='en'?'Category already in this bundle':'呢個類別已經喺組合入面'); render(); return; }
     b.items[k] = { cat: finalName, qty: Math.max(1, Number(b.items[k].qty) || 1) };
     save(); render();
   }
@@ -2703,9 +2713,9 @@ function openNewCatPrompt(i, k){
 function onPickCat(sel){
   if(sel.value !== '__new__') return;
   const wrap = $('#catfield') || sel.parentElement;
-  wrap.innerHTML = `<label>新類別名</label>
+  wrap.innerHTML = `<label>${lang==='en'?'New category name':'新類別名'}</label>
     <div style="display:flex;gap:6px">
-      <input type="text" id="f-newcat" placeholder="例如：中東皂" style="flex:1;min-width:0" autofocus>
+      <input type="text" id="f-newcat" placeholder="${lang==='en'?'e.g. Soap':'例如：中東皂'}" style="flex:1;min-width:0" autofocus>
       <button class="btn-main" style="flex:0 0 auto;padding:0 14px;font-size:14px" onclick="confirmNewCat()">加</button>
       <button class="btn-ghost" style="flex:0 0 auto;padding:0 12px;font-size:14px" onclick="cancelNewCat()">✕</button>
     </div>`;
@@ -2716,7 +2726,7 @@ function onPickCat(sel){
 function confirmNewCat(){
   const i = $('#f-newcat');
   const name = i ? String(i.value || '').trim().replace(/\s+/g, ' ') : '';
-  if(!name){ toast('打個類別名'); return; }
+  if(!name){ toast(lang==='en'?'Enter a category name':'打個類別名'); return; }
   // 已有（忽略大細楷）就直接用返現有嗰個
   const exist = allCats().find(c => c.toLowerCase() === name.toLowerCase());
   const finalName = exist || name;
@@ -2736,12 +2746,12 @@ function paintCatField(selected){
   if(!wrap) return;
   const sel = $('#f-cat');
   const cur = selected != null ? selected : (sel ? sel.value : '');
-  wrap.innerHTML = `<label>類別（唔填都得）</label>
+  wrap.innerHTML = `<label>${lang==='en'?'Category (optional)':'類別（唔填都得）'}</label>
     <select id="f-cat" onchange="onPickCat(this)">
-      <option value="" ${!cur ? 'selected' : ''}>（冇類別）</option>
+      <option value="" ${!cur ? 'selected' : ''}>${lang==='en'?'(none)':'（冇類別）'}</option>
       ${allCats().map(c =>
         `<option value="${esc(c)}" ${cur === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-      <option value="__new__">＋ 新類別…</option>
+      <option value="__new__">＋ ${lang==='en'?'New category…':'新類別…'}</option>
     </select>`;
 }
 
@@ -2754,9 +2764,10 @@ function saveProduct(){
   const price = priceRaw === '' ? NaN : Number(priceRaw);
   const stock = unlimited ? null : (stockRaw === '' ? NaN : parseInt(stockRaw, 10));
 
-  if(!name){ return showErr('要填貨品名稱'); }
-  if(!isFinite(price) || price < 0){ return showErr('價錢要填數字'); }
-  if(!unlimited && (!isFinite(stock) || stock < 0)){ return showErr('數量要填數字（或剔「不限數量」）'); }
+  const E = lang === 'en';
+  if(!name){ return showErr(E?'Product name required':'要填貨品名稱'); }
+  if(!isFinite(price) || price < 0){ return showErr(E?'Price must be a number':'價錢要填數字'); }
+  if(!unlimited && (!isFinite(stock) || stock < 0)){ return showErr(E?'Quantity must be a number (or tick Unlimited)':'數量要填數字（或剔「不限數量」）'); }
 
   const old = editingId ? getProduct(editingId) : null;
   const resetAt = (!old || old.stock !== stock) ? Date.now() : (old.stockResetAt || 0);
@@ -2786,7 +2797,7 @@ function saveProduct(){
   }
   if(!save()) return;
   closeOverlay();
-  toast(old ? '已更新' : '已加入貨品');
+  toast(old ? (lang==='en'?'Updated':'已更新') : (lang==='en'?'Product added':'已加入貨品'));
   render();
 }
 function showErr(m){ const e = $('#f-err'); e.textContent = m; e.classList.remove('hidden'); }
@@ -2794,21 +2805,21 @@ function showErr(m){ const e = $('#f-err'); e.textContent = m; e.classList.remov
 function resetStock(id){
   const p = getProduct(id);
   if(!p) return;
-  if(!confirm(`「${p.name}」重設剩貨為 ${p.stock}？\n（只影響剩貨計法，唔會刪單）`)) return;
+  if(!confirm(lang==='en'?`Reset "${nameOf(p)}" stock back to ${p.stock}?\n(Only affects remaining count, sales stay)`:`「${p.name}」重設剩貨為 ${p.stock}？\n（只影響剩貨計法，唔會刪單）`)) return;
   p.stockResetAt = Date.now();
-  save(); render(); toast('已重設剩貨');
+  save(); render(); toast(lang==='en'?'Stock reset':'已重設剩貨');
 }
 function archiveProduct(id){
   const p = getProduct(id);
   if(!p) return;
   p.archived = true; cart.delete(id);
-  save(); render(); toast('已收起');
+  save(); render(); toast(lang==='en'?'Hidden':'已收起');
 }
 function restoreProduct(id){
   const p = getProduct(id);
   if(!p) return;
   p.archived = false;
-  save(); render(); toast('已放回');
+  save(); render(); toast(lang==='en'?'Restored':'已放回');
 }
 // ---------- 批量刪除 ----------
 function toggleDelMode(){
@@ -2834,28 +2845,31 @@ function deletePicked(){
   const n = delPick.size;
   if(!n) return;
   const names = S.products.filter(p => delPick.has(p.id)).map(p => p.name);
-  const list = names.slice(0, 6).join('、') + (names.length > 6 ? ` 等 ${names.length} 件` : '');
-  if(!confirm(`刪除呢 ${n} 件貨品？\n${list}\n\n過去嘅單據仍然保留，埋數唔會亂。`)) return;
+  const sep = lang==='en'?', ':'、';
+  const list = names.slice(0, 6).join(sep) + (names.length > 6 ? (lang==='en'?` +${names.length} more`:` 等 ${names.length} 件`) : '');
+  if(!confirm(lang==='en'
+    ? `Delete these ${n} products?\n${list}\n\nPast sales are kept, so summaries stay correct.`
+    : `刪除呢 ${n} 件貨品？\n${list}\n\n過去嘅單據仍然保留，埋數唔會亂。`)) return;
   S.products = S.products.filter(p => !delPick.has(p.id));
   delPick.forEach(id => cart.delete(id));
   delPick.clear();
   delMode = false;
-  save(); render(); toast(`已刪除 ${n} 件`);
+  save(); render(); toast(lang==='en'?`Deleted ${n}`:`已刪除 ${n} 件`);
 }
 
 function deleteProduct(id){
   const p = getProduct(id);
   if(!p) return;
-  if(!confirm(`刪除「${p.name}」？\n過去嘅單據仍然保留，埋數唔會亂。`)) return;
+  if(!confirm(lang==='en'?`Delete "${nameOf(p)}"?\nPast sales are kept, so summaries stay correct.`:`刪除「${p.name}」？\n過去嘅單據仍然保留，埋數唔會亂。`)) return;
   S.products = S.products.filter(x => x.id !== id);
   cart.delete(id);
-  save(); render(); toast('已刪除');
+  save(); render(); toast(lang==='en'?'Deleted':'已刪除');
 }
 
 function askStallName(){
-  const n = prompt('檔口名', S.stallName);
+  const n = prompt(lang==='en'?'Stall name':'檔口名', S.stallName);
   if(n == null) return;
-  S.stallName = n.trim() || '我的檔口';
+  S.stallName = n.trim() || (lang==='en'?'My stall':'我的檔口');
   save(); render();
 }
 
@@ -2909,13 +2923,13 @@ function renderSum(){
           ${(sl.promos && sl.promos.length) ? sl.promos.map(pr => `<div>· ${esc(promoDesc(pr))}${promoOff(pr) > 0 ? `　−${money(promoOff(pr))}` : ''}</div>`).join('') : ''}
           ${sl.orderZhe && sl.orderZhe < 100 ? `<div>· ${orderLabel()} ${zheLabel(sl.orderZhe)}　−${money(sl.orderSaved || 0)}</div>` : ''}
         </div>` : ''}
-        ${sl.bagFee ? `<div style="font-size:12px;color:var(--clay);margin-top:3px;font-weight:700">膠袋費 +${money(sl.bagFee)}</div>` : ''}
-        ${sl.roundAdj ? `<div style="font-size:12px;color:var(--clay);margin-top:3px;font-weight:700">${sl.roundMode==='manual'?'手動改實收':'抹毫子'} ${sl.roundAdj>0?'+':'−'}${money(Math.abs(sl.roundAdj))}</div>` : ''}
-        ${sl.noChange ? `<div style="font-size:12px;color:var(--green);margin-top:3px;font-weight:700">唔使找續${sl.cashGiven?`（收 ${money(sl.cashGiven)}）`:''}</div>` : ''}
-        ${sl.change != null ? `<div style="font-size:12px;color:var(--muted);margin-top:3px">收 ${money(sl.cashGiven)} · 找 ${money(sl.change)}</div>` : ''}
+        ${sl.bagFee ? `<div style="font-size:12px;color:var(--clay);margin-top:3px;font-weight:700">${lang==='en'?'Bag fee +':'膠袋費 +'}${money(sl.bagFee)}</div>` : ''}
+        ${sl.roundAdj ? `<div style="font-size:12px;color:var(--clay);margin-top:3px;font-weight:700">${sl.roundMode==='manual'?(lang==='en'?'Manual actual':'手動改實收'):(sl.roundAdj>0?(lang==='en'?'Rounded up ':'進多'):(lang==='en'?'Rounded off ':'抹咗'))} ${money(Math.abs(sl.roundAdj))}</div>` : ''}
+        ${sl.noChange ? `<div style="font-size:12px;color:var(--green);margin-top:3px;font-weight:700">${lang==='en'?'No change needed':'唔使找續'}${sl.cashGiven?(lang==='en'?` (got ${money(sl.cashGiven)})`:`（收 ${money(sl.cashGiven)}）`):''}</div>` : ''}
+        ${sl.change != null ? `<div style="font-size:12px;color:var(--muted);margin-top:3px">${lang==='en'?`Got ${money(sl.cashGiven)} · change `:`收 ${money(sl.cashGiven)} · 找 `}${money(sl.change)}</div>` : ''}
       </div>
       <div class="amt">${off > 0 ? `<s>${money(lineGross)}</s>${money(tot)}` : money(tot)}</div>
-      <button class="del" onclick="delSale('${sl.id}')" title="取消單">✕</button>
+      <button class="del" onclick="delSale('${sl.id}')" title="${lang==='en'?'Cancel sale':'取消單'}">✕</button>
     </div>`;
   }).join('');
 
@@ -2989,7 +3003,7 @@ function delSale(id){
   const tot = sl.lines.reduce((a,l) => a + l.unitPrice*l.qty, 0);
   if(!confirm(`${lang==='en'?`Cancel this sale?`:`取消呢張單？`}\n${timeOf(sl.time)} · ${money(tot)}\n${sl.lines.map(l=>`${lineName(l)}×${l.qty}`).join('、')}\n\n${lang==='en'?'Summary updates immediately.':'刪除後埋數會即刻更新。'}`)) return;
   S.sales = S.sales.filter(x => x.id !== id);
-  save(); render(); toast('已刪單');
+  save(); render(); toast(lang==='en'?'Sale removed':'已刪單');
 }
 
 /* ---------- CSV 總結 ---------- */
@@ -3041,7 +3055,7 @@ function summaryDays(){
 function csvN(n){
   csvRangeN = n;
   render();
-  toast('總結範圍：' + (n === 1 ? '當日' : '最近 ' + n + ' 日'));
+  toast(lang==='en'?`CSV range: ${n===1?'this day':`last ${n} days`}`:'總結範圍：' + (n === 1 ? '當日' : '最近 ' + n + ' 日'));
 }
 
 const CSV_HD_EN_A = ['Date','Stall','Time','Item','Category','Unit price','Qty','Gross','Discount share','Actual'];
@@ -3124,17 +3138,17 @@ function csvDownload(){
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   const keys = summaryDays();
-  const nm = `埋數_${keys[keys.length-1]}${keys.length > 1 ? '_' + keys[0] : ''}.csv`;
+  const nm = `${lang==='en'?'summary':'埋數'}_${keys[keys.length-1]}${keys.length > 1 ? '_' + keys[0] : ''}.csv`;
   a.href = url; a.download = nm;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-  toast('已下載 ' + nm);
+  toast(lang==='en'?`Downloaded ${nm}`:'已下載 ' + nm);
 }
 
 async function csvCopy(){
   try{
     await navigator.clipboard.writeText(csvRangeText());
-    toast('已複製 CSV，可貼去 Excel／Sheets');
+    toast(lang==='en'?'CSV copied — paste into Excel/Sheets':'已複製 CSV，可貼去 Excel／Sheets');
   }catch(e){
     overlayOpen = true;
     $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
@@ -3142,7 +3156,7 @@ async function csvCopy(){
         <div class="grab"></div><h2>${T('csvTitle')}</h2>
         <div class="hint" style="margin-bottom:8px">${lang==='en'?'Long-press to select all, paste into Excel/Sheets':'長按全選複製，貼去 Excel／Sheets'}</div>
         <textarea readonly style="width:100%;height:44vh;border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:12px;line-height:1.45;font-family:ui-monospace,monospace">${esc(csvRangeText())}</textarea>
-        <div class="rowbtns"><button class="btn-main" style="flex:1;justify-content:center" onclick="closeOverlay()">關閉</button></div>
+        <div class="rowbtns"><button class="btn-main" style="flex:1;justify-content:center" onclick="closeOverlay()">${lang==='en'?'Close':'關閉'}</button></div>
       </div></div>`;
   }
 }
@@ -3198,7 +3212,7 @@ function reportText(){
           });
         }
         if(sl.orderZhe && sl.orderZhe < 100){
-          L.push(`   · 全單 ${zheLabel(sl.orderZhe)}　−${money(sl.orderSaved || 0)}`);
+          L.push(`   · ${orderLabel()} ${zheLabel(sl.orderZhe)}　−${money(sl.orderSaved || 0)}`);
         }
       }
     });
@@ -3216,14 +3230,14 @@ async function shareReport(){
   }
   try{
     await navigator.clipboard.writeText(text);
-    toast('已複製報告，可貼去 WhatsApp');
+    toast(lang==='en'?'Report copied — paste into WhatsApp':'已複製報告，可貼去 WhatsApp');
   }catch(e){
     overlayOpen = true;
     $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
       <div class="sheet" onclick="event.stopPropagation()">
         <div class="grab"></div><h2>${lang==='en'?'Summary report':'埋數報告'}</h2>
         <textarea style="width:100%;height:44vh;border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:13px;line-height:1.5">${esc(text)}</textarea>
-        <div class="rowbtns"><button class="btn-main" style="flex:1;justify-content:center" onclick="closeOverlay()">關閉</button></div>
+        <div class="rowbtns"><button class="btn-main" style="flex:1;justify-content:center" onclick="closeOverlay()">${lang==='en'?'Close':'關閉'}</button></div>
       </div></div>`;
   }
 }
@@ -3233,10 +3247,10 @@ function exportData(){
   const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `市集開單_備份_${todayKey()}.json`;
+  a.download = `${lang==='en'?'marketpos_backup':'市集開單_備份'}_${todayKey()}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
-  toast('已下載備份檔');
+  toast(lang==='en'?'Backup downloaded':'已下載備份檔');
 }
 
 /* ---------- 收款碼：上載 ---------- */
@@ -3259,9 +3273,9 @@ document.getElementById('qrpick').addEventListener('change', async e => {
     S.qrCodes[method] = data;
     if(!save()) return;
     paintQrSettings();
-    toast('已設定 ' + (PAY_LABEL[method] || method) + ' 收款碼');
+    toast(lang==='en'?`${payLabel(method)} QR set`:'已設定 ' + (PAY_LABEL[method] || method) + ' 收款碼');
   }catch(err){
-    toast('上載失敗，試另一張相');
+    toast(lang==='en'?"Upload failed, try another photo":'上載失敗，試另一張相');
   }
 });
 
@@ -3274,16 +3288,16 @@ $('#restorepick').addEventListener('change', e => {
   r.onload = () => {
     try{
       const o = JSON.parse(r.result);
-      if(!o || !Array.isArray(o.products)) throw new Error('格式唔啱');
+      if(!o || !Array.isArray(o.products)) throw new Error(lang==='en'?'Bad format':'格式唔啱');
       const np = o.products.length, ns = Array.isArray(o.sales) ? o.sales.length : 0;
-      if(!confirm(`還原備份？\n${np} 件貨品、${ns} 張單\n\n現有資料會被覆蓋。`)) return;
+      if(!confirm(lang==='en'?`Restore backup?\n${np} products, ${ns} sales\n\nExisting data will be replaced.`:`還原備份？\n${np} 件貨品、${ns} 張單\n\n現有資料會被覆蓋。`)) return;
       // 備份要完整還原（優惠、收款碼、付款方式都要）
       localStorage.setItem(KEY, JSON.stringify(o));
       load();                      // 用同一套正規化邏輯讀入
       cart.clear(); render();
-      toast(`已還原 ${np} 件貨品`);
+      toast(lang==='en'?`Restored ${np} products`:`已還原 ${np} 件貨品`);
     }catch(err){
-      toast('備份檔讀唔到，確認係之前下載嘅 .json');
+      toast(lang==='en'?"Couldn't read the backup — check it's the .json you downloaded":'備份檔讀唔到，確認係之前下載嘅 .json');
     }
   };
   r.readAsText(f);
