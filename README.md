@@ -99,6 +99,23 @@
 
 實測 Firefox ＋ Chrome、390×844 ＋ 375×667 全部：收款區可滾、底部「‹ 返回／確認收款」睇到。
 
+## v38：多收 bug 修（舊單都計得出）
+
+**Bug**：`noChangeExtra` 淨係睇 `s.noChangePaid`，而呢個欄係 v37 先加。所以 v37 之前入嘅單（有 `noChange: true` ＋ `cashGiven`，但冇 `noChangePaid`）→ 多收 **0**。
+
+**修法**：加 `noChangeExtraOf(s, tot)`：
+```js
+function noChangeExtraOf(s, tot){
+  if(!s || !s.noChange) return 0;
+  const paid = (s.noChangePaid != null) ? s.noChangePaid : s.cashGiven;  // 舊單退回 cashGiven
+  if(paid == null) return 0;
+  return r2(paid - ((tot != null) ? tot : (s.total || 0)));
+}
+```
+`summaryFor()`（C 段）同 `csvSales()`（B 段）都用返呢個 helper。
+
+順手：存量警告／重設剩貨／刪除 confirm 全部轉 `nameOf(p)`（英文 mode 出英文名）。
+
 ## CSV：多收（v37）
 
 「唔使找續」原本只有 **B = Y／C = 次數**，而家加**埋數目**。

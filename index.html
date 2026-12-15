@@ -833,6 +833,15 @@ function remaining(p){
   if(p.stock == null) return null;
   return Math.max(0, p.stock - soldQty(p.id, p.stockResetAt || 0));
 }
+// 唔使找續單「多收」＝客人俾嘅 − 應收（新單用 noChangePaid，舊單退回 cashGiven）
+function noChangeExtraOf(s, tot){
+  if(!s || !s.noChange) return 0;
+  const paid = (s.noChangePaid != null) ? s.noChangePaid : s.cashGiven;
+  if(paid == null) return 0;
+  const t = (tot != null) ? tot : (s.total != null ? s.total : 0);
+  return r2(paid - t);
+}
+
 function summaryFor(key){
   const day = S.sales.filter(s => dkey(s.time) === key);
   let revenue = 0, items = 0, discount = 0, gross = 0, roundAdj = 0, bagFee = 0, noChangeCount = 0, noChangeExtra = 0;
@@ -848,7 +857,7 @@ function summaryFor(key){
     discount += (s.discount != null) ? s.discount : Math.max(0, lineGross - tot);
     if(s.noChange){
       noChangeCount += 1;
-      if(s.noChangePaid != null) noChangeExtra += r2(s.noChangePaid - tot);
+      noChangeExtra += noChangeExtraOf(s, tot);
     }
     for(const l of s.lines){
       items += l.qty;
@@ -1600,7 +1609,7 @@ function addToCart(id){
   const left = remaining(p);
   const inCart = cart.get(id) || 0;
   if(left !== null && inCart + 1 > left){
-    toast(`${p.name} ${lang==='en'?`sold out (${left} left)`:`已賣晒（剩 ${left}）`}`);
+    toast(`${nameOf(p)} ${lang==='en'?`sold out (${left} left)`:`已賣晒（剩 ${left}）`}`);
     return;
   }
   cart.set(id, inCart + 1);
@@ -2363,7 +2372,7 @@ function incQty(id){
     const w = $('#cartwarn');
     w.textContent = lang==='en'
       ? `Only ${left} left of "${nameOf(p)}"`
-      : `「${p.name}」只餘 ${left} 件`;
+      : `「${nameOf(p)}」只餘 ${left} 件`;
     w.classList.remove('hidden');
     return;
   }
@@ -2811,7 +2820,7 @@ function showErr(m){ const e = $('#f-err'); e.textContent = m; e.classList.remov
 function resetStock(id){
   const p = getProduct(id);
   if(!p) return;
-  if(!confirm(lang==='en'?`Reset "${nameOf(p)}" stock back to ${p.stock}?\n(Only affects remaining count, sales stay)`:`「${p.name}」重設剩貨為 ${p.stock}？\n（只影響剩貨計法，唔會刪單）`)) return;
+  if(!confirm(lang==='en'?`Reset "${nameOf(p)}" stock back to ${p.stock}?\n(Only affects remaining count, sales stay)`:`「${nameOf(p)}」重設剩貨為 ${p.stock}？\n（只影響剩貨計法，唔會刪單）`)) return;
   p.stockResetAt = Date.now();
   save(); render(); toast(lang==='en'?'Stock reset':'已重設剩貨');
 }
@@ -2866,7 +2875,7 @@ function deletePicked(){
 function deleteProduct(id){
   const p = getProduct(id);
   if(!p) return;
-  if(!confirm(lang==='en'?`Delete "${nameOf(p)}"?\nPast sales are kept, so summaries stay correct.`:`刪除「${p.name}」？\n過去嘅單據仍然保留，埋數唔會亂。`)) return;
+  if(!confirm(lang==='en'?`Delete "${nameOf(p)}"?\nPast sales are kept, so summaries stay correct.`:`刪除「${nameOf(p)}」？\n過去嘅單據仍然保留，埋數唔會亂。`)) return;
   S.products = S.products.filter(x => x.id !== id);
   cart.delete(id);
   save(); render(); toast(lang==='en'?'Deleted':'已刪除');
@@ -3121,9 +3130,8 @@ function csvSales(sales){
     const payM = lang === 'en' ? enPayLabel(sl.payMethod) : (sl.payMethod || '現金');
     // 實收（唔使搵）：唔使找續嗰單，客人俾嘅就係實收；否則同 total 同數
     // 多收咗幾多（唔使找續嗰單 = 客人俾 − 應收）
-    const noChangeExtra = sl.noChange
-      ? csvNf(sl.noChangePaid != null ? r2(sl.noChangePaid - tot) : 0)
-      : '';
+    const extra = noChangeExtraOf(sl, tot);
+    const noChangeExtra = sl.noChange ? csvNf(extra) : '';
     rows.push(csvRow([csvDate(sl.time), S.stallName,
       String(i + 1).padStart(3, '0'), timeOf(sl.time), payM,
       sl.lines.reduce((a,l) => a + l.qty, 0),
