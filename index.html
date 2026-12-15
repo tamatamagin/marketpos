@@ -849,9 +849,9 @@ function summaryFor(key){
     for(const l of s.lines){
       items += l.qty;
       const net = (l.net != null) ? l.net : l.unitPrice * l.qty;
-      const cc = l.cat || catOf(getProduct(l.productId)) || '';
-      const pk = cc ? `${l.name}|${cc}` : l.name;
-      const p = perP.get(pk) || { name: l.name, cat: cc, qty: 0, revenue: 0 };
+      const nm = lineName(l), cc = lineCat(l);
+      const pk = cc ? `${nm}|${cc}` : nm;
+      const p = perP.get(pk) || { name: nm, cat: cc, qty: 0, revenue: 0 };
       p.qty += l.qty; p.revenue += net;
       perP.set(pk, p);
     }
@@ -1113,9 +1113,11 @@ function renderSet(){
     const hasQr = !!qrSet[m];
     const needQr = QR_PAYS.includes(m);
     let sub = '';
-    if(!active) sub = '唔會喺開單出現';
-    else if(needQr) sub = hasQr ? '✓ 收款碼已設定' : '⚠ 未設定收款碼（開單時會提示）';
-    else sub = '啟用中';
+    if(!active) sub = lang==='en'?'Hidden when selling':'唔會喺開單出現';
+    else if(needQr) sub = hasQr
+      ? (lang==='en'?'✓ QR set':'✓ 收款碼已設定')
+      : (lang==='en'?'⚠ No QR yet (prompted when selling)':'⚠ 未設定收款碼（開單時會提示）');
+    else sub = lang==='en'?'Enabled':'啟用中';
     return `<label class="setrow">
       <div class="txt">
         <div class="nm">${esc(lang==='en'?enPayLabel(m):m)}</div>
@@ -1148,12 +1150,20 @@ function renderSet(){
     <div class="setsec">
       <h3>${T('discount')}</h3>
       <div class="promonote">${lang==='en'?'Limited-time deals: stop by setting the discount back to 100 (full price) or deleting it. Applied automatically when selling.<br><br>':'期間限定都得：做完想停，將折數改返 100（原價）或者刪走就得。開單時會自動計，唔使逐單撳。<br><br>'}
-      <b>組合優惠</b>：買齊指定嘅嘢就觸發。每項可以揀 <b>類別</b> 或者 <b>單件貨品</b>。<br>
-      · <b>【中東皂】×2 減 $20</b> — 兩件皂（同款唔同款都得）<br>
-      · <b>【中東皂】＋【玫瑰水】 減 $15</b> — 一件皂加一枝玫瑰水<br>
-      · <b>買【中東皂】×2 →【玫瑰水】每件 $60</b> — 加購價，要揀「邊樣減價」<br>
-      用類別就唔使逐件貨品加，新貨品入同一個類別就自動跟。<br>
-      <span style="color:var(--danger);font-weight:700">注意</span>：同一件貨品只會用最抵嗰一個組合，唔會兩張優惠疊加。</div>
+      ${lang==='en'
+        ? `<b>Bundle deals</b>: triggered when the customer buys the listed items. Each item can be a <b>category</b> or a <b>single product</b>.<br>
+           · <b>[Soap] ×2 − $20</b> — two soaps (same or different)<br>
+           · <b>[Soap] ＋ [Rose water] − $15</b> — one soap plus one rose water<br>
+           · <b>Buy [Soap] ×2 → [Rose water] $60 each</b> — add-on price; pick which item is discounted<br>
+           Using a category means you don't add it product by product — any new item in that category is covered automatically.<br>
+           <span style="color:var(--danger);font-weight:700">Note</span>: each item only gets the single best bundle; two deals never stack on the same item.`
+        : `<b>組合優惠</b>：買齊指定嘅嘢就觸發。每項可以揀 <b>類別</b> 或者 <b>單件貨品</b>。<br>
+           · <b>【中東皂】×2 減 $20</b> — 兩件皂（同款唔同款都得）<br>
+           · <b>【中東皂】＋【玫瑰水】 減 $15</b> — 一件皂加一枝玫瑰水<br>
+           · <b>買【中東皂】×2 →【玫瑰水】每件 $60</b> — 加購價，要揀「邊樣減價」<br>
+           用類別就唔使逐件貨品加，新貨品入同一個類別就自動跟。<br>
+           <span style="color:var(--danger);font-weight:700">注意</span>：同一件貨品只會用最抵嗰一個組合，唔會兩張優惠疊加。`}
+      </div>
       <div class="pctwrap">
         <div class="lbl">${lang==='en'?'Order discount':'全單折數'}</div>
         <input type="number" min="1" max="100" step="1" id="f-pct"
@@ -1497,8 +1507,9 @@ function renderSell(){
   }
   const cats = sellCats();
   const cur = cats.includes(sellCat) ? sellCat : '全部';
-  const shown = cur === '全部' ? ps : ps.filter(p => (catOf(p) || '未分類') === cur);
-  const nOf = c => ps.filter(p => (catOf(p) || '未分類') === c).length;
+  const keyOf = p => catNameOf(p) || (lang==='en'?'Uncategorised':'未分類');
+  const shown = cur === '全部' ? ps : ps.filter(p => keyOf(p) === cur);
+  const nOf = c => ps.filter(p => keyOf(p) === c).length;
   const chip = (c, n) => `<button class="catchip ${cur===c?'on':''}"
       onclick="setSellCat('${esc(c).replace(/'/g,"\'")}')">${esc(c)}<span class="n">${n}</span></button>`;
 
@@ -1536,7 +1547,7 @@ function paintCatFade(){
 function sellCats(){
   const m = new Map();
   activeProducts().forEach(p => {
-    const c = catOf(p) || '未分類';
+    const c = catNameOf(p) || (lang==='en'?'Uncategorised':'未分類');
     m.set(c, (m.get(c) || 0) + 1);
   });
   return [...m.keys()].sort((a,b) => (m.get(b)-m.get(a)) || a.localeCompare(b, 'zh-Hant'));
@@ -1573,8 +1584,8 @@ function sellCard(p){
     <div class="body">
       ${!hasImg && inCart ? `<div class="badge inline">×${inCart}</div>` : ''}
       ${!hasImg && out ? `<div class="soldtag">${T('soldOut')}</div>` : ''}
-      <div class="nm">${esc(p.name)}</div>
-      ${catOf(p) ? `<div class="catline"><span class="cattag">${esc(catOf(p))}</span></div>` : ''}
+      <div class="nm">${esc(nameOf(p))}</div>
+      ${catNameOf(p) ? `<div class="catline"><span class="cattag">${esc(catNameOf(p))}</span></div>` : ''}
       <div class="row">
         <div class="price">${money(p.price)}</div>
         ${left !== null ? `<div class="stock ${left<=2?'low':''}">${T('left')} ${left}</div>` : ''}
@@ -1589,7 +1600,7 @@ function addToCart(id){
   const left = remaining(p);
   const inCart = cart.get(id) || 0;
   if(left !== null && inCart + 1 > left){
-    toast(`${p.name} 已賣晒（剩 ${left}）`);
+    toast(`${p.name} ${lang==='en'?`sold out (${left} left)`:`已賣晒（剩 ${left}）`}`);
     return;
   }
   cart.set(id, inCart + 1);
@@ -1789,6 +1800,35 @@ function onCashInput(val){
 function catOf(p){
   if(!p || !p.cat) return '';
   return String(p.cat).trim().replace(/\s+/g, ' ');
+}
+
+// 雙語名稱／類別：英文模式下用 nameEn / catEn，冇填就 fallback 中文
+function nameOf(p){
+  if(!p) return '';
+  if(lang === 'en'){
+    const en = String(p.nameEn || '').trim();
+    if(en) return en;
+  }
+  return String(p.name || '').trim();
+}
+function catNameOf(p){
+  if(lang === 'en'){
+    const en = String(p.catEn || '').trim();
+    if(en) return en;
+  }
+  return catOf(p);
+}
+
+// 單據行（sale.lines）：英文用存咗嘅 nameEn / catEn，冇就 fallback
+function lineName(l){
+  const en = String(l.nameEn || '').trim();
+  if(lang === 'en' && en) return en;
+  return (l.name != null && l.name !== '') ? l.name : (getProduct(l.productId)?.name || l.productId);
+}
+function lineCat(l){
+  const en = String(l.catEn || '').trim();
+  if(lang === 'en' && en) return en;
+  return l.cat || catOf(getProduct(l.productId)) || '';
 }
 
 // 車入面某個類別總共幾多件
@@ -2111,9 +2151,9 @@ function paintCart(doneSale){
           <div class="doneitems">
             ${doneSale.lines.map(l => `
               <div class="dline">
-                <div class="dn">${esc(l.name)}${(() => {
+                <div class="dn">${esc(l.nameEn || l.name)}${(() => {
                   const pp = getProduct(l.productId);
-                  const cc = pp ? catOf(pp) : (l.cat || '');
+                  const cc = pp ? (catNameOf(pp) || (l.cat || '')) : (l.cat || '');
                   return cc ? ` <span class="dcat">${esc(cc)}</span>` : '';
                 })()} <span class="dq">×${l.qty}</span></div>
                 <div class="dv">${money(l.gross)}</div>
@@ -2160,8 +2200,8 @@ function paintCart(doneSale){
     return `<div class="line ${p.image ? '' : 'noimg'}">
       ${p.image ? `<div class="th"><img src="${p.image}" alt=""></div>` : ''}
       <div class="info">
-        <div class="n">${esc(l.name)}${(() => {
-          const cc = catOf(getProduct(l.productId));
+        <div class="n">${esc(nameOf(getProduct(l.productId)) || l.name)}${(() => {
+          const cc = catNameOf(getProduct(l.productId));
           return cc ? ` <span class="dcat">${esc(cc)}</span>` : '';
         })()}</div>
         <div class="p">${money(l.unitPrice)} × ${l.qty}</div>
@@ -2178,7 +2218,7 @@ function paintCart(doneSale){
   // 付款步驟用：細細行，只列貨名、數量、原價（唔阻住付款區）
   const slimRows = calc.lines.map(l => {
     const cc = catOf(getProduct(l.productId));
-    return `<div class="slimrow"><div class="sn">${esc(l.name)}${cc ? ` <span class="dcat">${esc(cc)}</span>` : ''}</div>
+    return `<div class="slimrow"><div class="sn">${esc(lineName(l))}${cc ? ` <span class="dcat">${esc(cc)}</span>` : ''}</div>
       <div class="sq">×${l.qty}</div><div class="sv">${money(l.gross)}</div></div>`;
   }).join('');
 
@@ -2232,7 +2272,7 @@ function paintCart(doneSale){
         ${isPay
           ? `<div class="payqty">
                <div class="pq-num">${lang==='en'?'Total':'共'} ${totalQty} ${lang==='en'?'items':'件'}</div>
-               <div class="pq-sub">${calc.lines.length} 款貨品${calc.saved > 0 ? ` · 慳咗 ${money(calc.saved)}` : ''}</div>
+               <div class="pq-sub">${calc.lines.length} ${lang==='en'?(calc.lines.length===1?'product type':'product types'):'款貨品'}${calc.saved > 0 ? ` · ${lang==='en'?`Saved `:'慳咗'}${money(calc.saved)}` : ''}</div>
              </div>`
           : `${promoBanner()}<div class="lines">${rows}</div>`}
         <div class="warn hidden" id="cartwarn"></div>
@@ -2244,7 +2284,7 @@ function paintCart(doneSale){
           <div style="margin-top:12px;font-size:13px;font-weight:700;color:var(--muted)">${T('payMethod')}</div>
           <div class="chips" id="paychips">
             ${PAYS().map(m=>
-              `<button class="chip ${m===curPay?'on':''}" data-pay="${m}" onclick="pickPay(this)">${m}</button>`).join('')}
+              `<button class="chip ${m===curPay?'on':''}" data-pay="${m}" onclick="pickPay(this)">${lang==='en'?enPayLabel(m):m}</button>`).join('')}
           </div>
           ${curPay === '現金' ? cashBlockHtml(payAmt) : qrBlockHtml(curPay)}
           ${lang === 'en' ? `<div class="enpaynote">${enPayLabel(curPay)}</div>` : ''}
@@ -2307,11 +2347,17 @@ function clearCart(){ cart.clear(); closeOverlay(); render(); }
 function checkout(){
   if(!cart.size) return;
   const calc = calcCart();
-  const lines = calc.lines.map(l => ({
-    productId: l.productId, name: l.name, unitPrice: l.unitPrice, qty: l.qty,
-    cat: catOf(getProduct(l.productId)) || '',
-    gross: l.gross, discount: l.lineOff, net: l.net
-  }));
+  const lines = calc.lines.map(l => {
+    const pr = getProduct(l.productId);
+    return {
+      productId: l.productId, name: l.name,
+      nameEn: pr ? (pr.nameEn || '') : '',
+      catEn: pr ? (pr.catEn || '') : '',
+      unitPrice: l.unitPrice, qty: l.qty,
+      cat: catOf(pr) || '',
+      gross: l.gross, discount: l.lineOff, net: l.net
+    };
+  });
   const bag = bagFeeOn ? BAG_FEE : 0;
   const total = r2(calc.total + bag);
   const auto = roundFor(curPay, total);
@@ -2386,8 +2432,8 @@ function renderProd(){
 
 function prodRow(p, dim){
   const left = remaining(p);
-  const stockTxt = p.stock == null ? '不限數量'
-    : (left !== null ? `剩 ${left} / ${p.stock}` : `數量 ${p.stock}`);
+  const stockTxt = p.stock == null ? (lang==='en'?'Unlimited':'不限數量')
+    : (left !== null ? `${lang==='en'?'Left':'剩'} ${left} / ${p.stock}` : `${lang==='en'?'Qty':'數量'} ${p.stock}`);
   const low = left !== null && left <= 2;
   if(delMode){
     const on = delPick.has(p.id);
@@ -2395,7 +2441,7 @@ function prodRow(p, dim){
       <div class="chk">${on ? '✓' : ''}</div>
       ${p.image ? `<div class="th"><img src="${p.image}" alt=""></div>` : ''}
       <div class="info">
-        <div class="n">${esc(p.name)}${catOf(p) ? ` <span class="cattag">${esc(catOf(p))}</span>` : ''}</div>
+        <div class="n">${esc(nameOf(p))}${catNameOf(p) ? ` <span class="cattag">${esc(catNameOf(p))}</span>` : ''}</div>
         <div class="m"><span class="p">${money(p.price)}</span>
           <span class="s ${low?'low':''}">${stockTxt}</span></div>
       </div>
@@ -2404,7 +2450,7 @@ function prodRow(p, dim){
   return `<div class="prow ${dim?'dim':''} ${p.image ? '' : 'noimg'}">
     ${p.image ? `<div class="th" onclick="editProduct('${p.id}')"><img src="${p.image}" alt=""></div>` : ''}
     <div class="info" onclick="editProduct('${p.id}')">
-      <div class="n">${esc(p.name)}${catOf(p) ? ` <span class="cattag">${esc(catOf(p))}</span>` : ''}</div>
+      <div class="n">${esc(nameOf(p))}${catNameOf(p) ? ` <span class="cattag">${esc(catNameOf(p))}</span>` : ''}</div>
       <div class="m"><span class="p">${money(p.price)}</span>
         <span class="s ${low?'low':''}">${stockTxt}</span></div>
     </div>
@@ -2435,7 +2481,7 @@ function paintQrSettings(){
       <div class="th">${qr ? `<img src="${qr}" alt="">` : '▦'}</div>
       <div class="info">
         <div class="nm">${esc(PAY_LABEL[m] || m)}</div>
-        <div class="st ${qr ? 'ok' : ''}">${qr ? '✓ 已設定，開單時俾客人掃' : '未設定'}</div>
+        <div class="st ${qr ? 'ok' : ''}">${qr ? (lang==='en'?'✓ Set — shown to customers when selling':'✓ 已設定，開單時俾客人掃') : (lang==='en'?'Not set':'未設定')}</div>
       </div>
       <button class="iconbtn" style="background:rgba(95,103,34,.1);color:var(--olive)"
         onclick="pickQr('${m}')" title="上載收款碼">${qr ? '🔄' : '＋'}</button>
@@ -2535,6 +2581,9 @@ function paintEditor(p){
       </div>
       <div class="field"><label>${lang==='en'?'Product name':'貨品名稱'}</label>
         <input type="text" id="f-name" value="${p ? esc(p.name) : ''}" placeholder="${lang==='en'?'e.g. Crochet Angel 10cm':'例如：鈎織天使掛飾 10cm'}"></div>
+      <div class="field"><label>${lang==='en'?'Product name (EN, optional)':'貨品名稱（英文，可留空）'}</label>
+        <input type="text" id="f-nameen" value="${p ? esc(p.nameEn || '') : ''}"
+          placeholder="${lang==='en'?'e.g. Crochet Angel 10cm':'例如：Crochet Angel 10cm'}"></div>
       <div class="field" id="catfield"><label>${lang==='en'?'Category (optional)':'類別（唔填都得）'}</label>
         <select id="f-cat" onchange="onPickCat(this)">
           <option value="">${lang==='en'?'(none)':'（冇類別）'}</option>
@@ -2542,6 +2591,9 @@ function paintEditor(p){
             `<option value="${esc(c)}" ${p && p.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
           <option value="__new__">＋ 新類別…</option>
         </select></div>
+      <div class="field"><label>${lang==='en'?'Category (EN, optional)':'類別（英文，可留空）'}</label>
+        <input type="text" id="f-caten" value="${p ? esc(p.catEn || '') : ''}"
+          placeholder="${lang==='en'?'e.g. Soap':'例如：Soap'}"></div>
       <div class="two">
         <div class="field"><label>${lang==='en'?'Price $':'價錢 $'}</label>
           <input type="number" id="f-price" inputmode="decimal" min="0" step="1"
@@ -2689,10 +2741,15 @@ function saveProduct(){
 
   const catEl = $('#f-cat');
   const catRaw = (catEl && catEl.value !== '__new__' ? catEl.value : '').trim();
+  const nameEnEl = $('#f-nameen');
+  const nameEn = nameEnEl ? nameEnEl.value.trim() : '';
+  const catEnEl = $('#f-caten');
+  const catEn = catEnEl ? catEnEl.value.trim() : '';
   const rec = {
     id: old ? old.id : uuid(),
-    name, price, stock,
+    name, nameEn, price, stock,
     cat: catRaw || '',
+    catEn,
     image: editImage || null,
     archived: old ? !!old.archived : false,
     sortOrder: old ? old.sortOrder : (S.products.reduce((m,p) => Math.max(m, p.sortOrder||0), 0) + 1),
@@ -2819,9 +2876,9 @@ function renderSum(){
         <div class="slines">
           ${sl.lines.map(l => {
             const g = l.gross != null ? l.gross : l.unitPrice * l.qty;
-            const cc = l.cat || catOf(getProduct(l.productId)) || '';
+            const cc = lineCat(l);
             return `<div class="sline">
-              <span class="sn">${esc(l.name)}${cc ? `<span class="dcat">${esc(cc)}</span>` : ''} <b>×${l.qty}</b></span>
+              <span class="sn">${esc(lineName(l))}${cc ? `<span class="dcat">${esc(cc)}</span>` : ''} <b>×${l.qty}</b></span>
               <span class="sv">${money(g)}</span>
             </div>`;
           }).join('')}
@@ -2908,7 +2965,7 @@ function delSale(id){
   const sl = S.sales.find(x => x.id === id);
   if(!sl) return;
   const tot = sl.lines.reduce((a,l) => a + l.unitPrice*l.qty, 0);
-  if(!confirm(`取消呢張單？\n${timeOf(sl.time)} · ${money(tot)}\n${sl.lines.map(l=>`${l.name}×${l.qty}`).join('、')}\n\n刪除後埋數會即刻更新。`)) return;
+  if(!confirm(`${lang==='en'?`Cancel this sale?`:`取消呢張單？`}\n${timeOf(sl.time)} · ${money(tot)}\n${sl.lines.map(l=>`${lineName(l)}×${l.qty}`).join('、')}\n\n${lang==='en'?'Summary updates immediately.':'刪除後埋數會即刻更新。'}`)) return;
   S.sales = S.sales.filter(x => x.id !== id);
   save(); render(); toast('已刪單');
 }
@@ -2929,10 +2986,11 @@ function salesInRange(){
 function csvBuild(dsets){
   const all = dsets.flatMap(d => d.s.sales);
   const A = csvItems(all), B = csvSales(all), C = csvSummary(dsets);
+  const E = lang === 'en';
   const parts = [];
-  if(A.length > 1) parts.push('# A · 貨品明細（一列一貨品）\n' + A.join('\r\n'));
-  if(B.length > 1) parts.push('# B · 單據（一單一行）\n' + B.join('\r\n'));
-  if(C.length > 1) parts.push('# C · 每日總覽\n' + C.join('\r\n'));
+  if(A.length > 1) parts.push(`${E?'# A · Item detail (one row per item)':'# A · 貨品明細（一列一貨品）'}\n` + A.join('\r\n'));
+  if(B.length > 1) parts.push(`${E?'# B · Sales (one row per sale)':'# B · 單據（一單一行）'}\n` + B.join('\r\n'));
+  if(C.length > 1) parts.push(`${E?'# C · Daily overview':'# C · 每日總覽'}\n` + C.join('\r\n'));
   return parts.join('\r\n\r\n');
 }
 
@@ -2964,9 +3022,19 @@ function csvN(n){
   toast('總結範圍：' + (n === 1 ? '當日' : '最近 ' + n + ' 日'));
 }
 
-const CSV_HD_A = ['日期','檔口','時間','貨品','類別','單價','數量','原價','優惠分攤','實收'];
-const CSV_HD_B = ['日期','檔口','單號','時間','件數','原價','優惠','膠袋費','抹毫子','應收','實收','貨品明細'];
-const CSV_HD_C = ['日期','檔口','單數','件數','原價','優惠','膠袋費','抹毫子','實收','平均單'];
+const CSV_HD_EN_A = ['Date','Stall','Time','Item','Category','Unit price','Qty','Gross','Discount share','Actual'];
+const CSV_HD_EN_B = ['Date','Stall','Sale no','Time','Items','Gross','Discount','Bag fee','Rounding','Due','Actual','Items detail'];
+const CSV_HD_EN_C = ['Date','Stall','Orders','Items','Gross','Discount','Bag fee','Rounding','Actual','Avg order'];
+const CSV_HD_ZH_A = ['日期','檔口','時間','貨品','類別','單價','數量','原價','優惠分攤','實收'];
+const CSV_HD_ZH_B = ['日期','檔口','單號','時間','件數','原價','優惠','膠袋費','抹毫子','應收','實收','貨品明細'];
+const CSV_HD_ZH_C = ['日期','檔口','單數','件數','原價','優惠','膠袋費','抹毫子','實收','平均單'];
+// CSV 日期：英文 YYYY-MM-DD（Excel 唔會拆），中文 12月15日
+const csvDate = ts => {
+  const k = dkey(ts);
+  if(lang === 'en') return k;
+  return prettyDate(k).split(' ')[0];
+};
+const csvHd = k => (lang==='en' ? {A:CSV_HD_EN_A,B:CSV_HD_EN_B,C:CSV_HD_EN_C}[k] : {A:CSV_HD_ZH_A,B:CSV_HD_ZH_B,C:CSV_HD_ZH_C}[k]);
 
 function csvCell(v){
   const s = String(v == null ? '' : v);
@@ -2977,17 +3045,17 @@ const csvNf = n => r2(Number(n) || 0).toFixed(2);
 
 // A：一件貨一行（含優惠分攤 — 優惠係按比例攤落每一行）
 function csvItems(sales){
-  const rows = [csvRow(CSV_HD_A)];
+  const rows = [csvRow(csvHd('A'))];
   sales.slice().sort((a,b) => a.time - b.time).forEach(sl => {
     const lineGross = sl.lines.reduce((a,l) => a + (l.gross != null ? l.gross : l.unitPrice * l.qty), 0);
     const off = (sl.discount != null) ? sl.discount
       : Math.max(0, lineGross - ((sl.total != null) ? sl.total : lineGross));
-    const d = prettyDate(dkey(sl.time)).split(' ')[0];
+    const d = csvDate(sl.time);
     sl.lines.forEach(l => {
       const g = l.gross != null ? l.gross : l.unitPrice * l.qty;
       const share = lineGross > 0 && off > 0 ? r2(off * g / lineGross) : 0;
-      const cc = l.cat || catOf(getProduct(l.productId)) || '';
-      const nm = (l.name != null && l.name !== '') ? l.name : (getProduct(l.productId)?.name || l.productId);
+      const cc = lineCat(l);
+      const nm = lineName(l);
       rows.push(csvRow([d, S.stallName, timeOf(sl.time), nm, cc,
         csvNf(l.unitPrice), l.qty, csvNf(g), csvNf(share), csvNf(r2(g - share))]));
     });
@@ -2997,17 +3065,17 @@ function csvItems(sales){
 
 // B：一單一行
 function csvSales(sales){
-  const rows = [csvRow(CSV_HD_B)];
+  const rows = [csvRow(csvHd('B'))];
   sales.slice().sort((a,b) => a.time - b.time).forEach((sl, i) => {
     const lineGross = sl.lines.reduce((a,l) => a + (l.gross != null ? l.gross : l.unitPrice * l.qty), 0);
     const tot = (sl.total != null) ? sl.total : lineGross;
     const off = (sl.discount != null) ? sl.discount : Math.max(0, lineGross - tot);
     const det = sl.lines.map(l => {
-      const cc = l.cat || catOf(getProduct(l.productId)) || '';
-      const nm = (l.name != null && l.name !== '') ? l.name : (getProduct(l.productId)?.name || l.productId);
-      return `${nm}${cc ? `（${cc}）` : ''}×${l.qty}`;
+      const cc = lineCat(l);
+      const nm = lineName(l);
+      return `${nm}${cc ? (lang==='en'?`(${cc})`:`（${cc}）`) : ''}×${l.qty}`;
     }).join('、');
-    rows.push(csvRow([prettyDate(dkey(sl.time)).split(' ')[0], S.stallName,
+    rows.push(csvRow([csvDate(sl.time), S.stallName,
       String(i + 1).padStart(3, '0'), timeOf(sl.time),
       sl.lines.reduce((a,l) => a + l.qty, 0),
       csvNf(lineGross), csvNf(off), csvNf(sl.bagFee), csvNf(sl.roundAdj),
@@ -3019,7 +3087,7 @@ function csvSales(sales){
 
 // C：每日 × 付款方式
 function csvSummary(dsets){
-  const rows = [csvRow(CSV_HD_C)];
+  const rows = [csvRow(csvHd('C'))];
   dsets.forEach(({ key, s }) => {
     rows.push(csvRow([prettyDate(key).split(' ')[0], S.stallName,
       s.orderCount, s.itemCount, csvNf(s.gross), csvNf(s.discount),
@@ -3080,7 +3148,7 @@ function reportText(){
   }
   if(s.byProduct.length){
     L.push('', E?'Sales:':'銷量：');
-    s.byProduct.forEach(p => L.push(`· ${p.name}${p.cat ? `（${p.cat}）` : ''} ×${p.qty} = ${money(p.revenue)}`));
+    s.byProduct.forEach(p => L.push(`· ${p.name}${p.cat ? (E?` (${p.cat})`:`（${p.cat}）`) : ''} ×${p.qty} = ${money(p.revenue)}`));
   }
   if(s.sales.length){
     L.push('', E?'Sales:':'單據：');
@@ -3096,11 +3164,10 @@ function reportText(){
       L.push(`${timeOf(sl.time)} ${money(tot)} ${pay}${chg}${offTxt}`);
       sl.lines.forEach(l => {
         const g = l.gross != null ? l.gross : l.unitPrice * l.qty;
-        const cc = l.cat || catOf(getProduct(l.productId)) || '';
-        L.push(`   · ${l.name}${cc ? `（${cc}）` : ''} ×${l.qty}　${money(g)}`);
+        const cc = lineCat(l);
+        L.push(`   · ${lineName(l)}${cc ? (E?` (${cc})`:`（${cc}）`) : ''} ×${l.qty}　${money(g)}`);
       });
       if(off > 0){
-        L.push(`   優惠：`);
         L.push(E ? '  Discounts:' : '   優惠：');
         if(sl.promos && sl.promos.length){
           sl.promos.forEach(pr => {
