@@ -127,6 +127,21 @@
   .catfade{position:absolute;right:0;top:0;bottom:2px;width:28px;pointer-events:none;
     background:linear-gradient(90deg,rgba(243,237,225,0),var(--cream))}
   .catfade.hide{display:none}
+  /* ---------- CSV 總結 ---------- */
+  .csvbox{border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;margin:10px 0 4px;background:#fff}
+  .cshd{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;color:var(--ink)}
+  .cshd .rng{font-size:11.5px;font-weight:700;color:var(--green);
+    background:rgba(95,103,34,.12);border-radius:7px;padding:1px 7px}
+  .csvrow{display:flex;gap:8px;margin-top:9px}
+  .csvbtn{flex:1;padding:11px 10px;border-radius:11px;border:1.5px solid var(--olive);
+    background:var(--olive);color:#fff;font:inherit;font-size:13.5px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;gap:6px}
+  .csvbtn+.csvbtn{background:#fff;color:var(--green)}
+  .csvrange{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .csvrange button{flex:1 1 0;min-width:48px;padding:8px 4px;border-radius:9px;border:1.5px solid var(--line);
+    background:#fff;font:inherit;font-size:12px;font-weight:800;color:var(--muted)}
+  .csvrange button.on{background:var(--olive);border-color:var(--olive);color:#fff}
+  .csvhint{margin-top:8px;font-size:11px;font-weight:600;color:var(--muted);line-height:1.4}
   /* ---------- 實收 / 抹毫子 ---------- */
   .payrow{display:flex;align-items:center;gap:8px;width:100%;margin-top:7px;
     padding:13px 14px;border-radius:11px;border:1.5px dashed rgba(95,103,34,.45);
@@ -665,6 +680,16 @@ function load(){
     S = BLANK();
   }
   S.products.forEach(p => { if(p.sortOrder == null) p.sortOrder = 0; });
+  // 單據貨品行：舊格式可能冇存 name → 用 productId 查返（CSV 報告要靠佢）
+  S.sales.forEach(sl => {
+    (sl.lines || []).forEach(l => {
+      if(l.name == null || l.name === ''){
+        const pr = getProduct(l.productId);
+        l.name = pr ? pr.name : l.productId;
+      }
+      if(l.cat == null || l.cat === '') l.cat = catOf(getProduct(l.productId)) || '';
+    });
+  });
   // 冇任何付款方式啟用 → 退回全部（唔可以開唔到單）
   if(!Array.isArray(S.enabledPays) || !S.enabledPays.length) S.enabledPays = ALL_PAYS.slice();
   // 舊版優惠格式（單貨品 {productId,qty}）→ 一律升級成 items 陣列
@@ -779,6 +804,7 @@ let noChangeOn = false;        // 現金：唔使找續（客人俾多唔找）
 let sellCat = '全部';          // 開單頁類別篩選
 let bagFeeOn = false;          // 膠袋費 +$1
 let summaryDate = todayKey();
+let csvRangeN = 1;               // CSV 總結範圍（1 = 當日）
 let editingId = null;          // null = 新貨品
 let editImage = null;          // dataURL
 let overlayOpen = false;
@@ -2682,6 +2708,22 @@ function renderSum(){
     </div>
     ${isToday ? '' : `<button class="backtoday" onclick="backToday()">返今日</button>`}
 
+    <div class="csvbox">
+      <div class="cshd">CSV 總結<span class="rng">${csvRangeN > 1 ? `最近 ${csvRangeN} 日` : '當日'}</span></div>
+      <div class="csvrow">
+        <button class="csvbtn" onclick="csvDownload()">⬇ 下載 .csv</button>
+        <button class="csvbtn" onclick="csvCopy()">⧉ 複製</button>
+      </div>
+      <div class="csvrange">
+        <button class="${csvRangeN===1?'on':''}" onclick="csvN(1)">當日</button>
+        <button class="${csvRangeN===3?'on':''}" onclick="csvN(3)">3 日</button>
+        <button class="${csvRangeN===7?'on':''}" onclick="csvN(7)">7 日</button>
+        <button class="${csvRangeN===14?'on':''}" onclick="csvN(14)">14 日</button>
+        <button class="${csvRangeN===30?'on':''}" onclick="csvN(30)">30 日</button>
+      </div>
+      <div class="csvhint">A 貨品明細（一列一貨品）＋ B 單據（一單一行）＋ C 每日總覽</div>
+    </div>
+
     <div class="bigcard">
       <div class="lb">總收入</div>
       <div class="amt">${money(s.revenue)}</div>
@@ -2728,6 +2770,146 @@ function delSale(id){
   if(!confirm(`取消呢張單？\n${timeOf(sl.time)} · ${money(tot)}\n${sl.lines.map(l=>`${l.name}×${l.qty}`).join('、')}\n\n刪除後埋數會即刻更新。`)) return;
   S.sales = S.sales.filter(x => x.id !== id);
   save(); render(); toast('已刪單');
+}
+
+/* ---------- CSV 總結 ---------- */
+// 日期區間：由 summaryDate 往前推 n 日（含當日）
+function csvRangeText(){
+  const days = csvRangeDays();
+  return csvBuild(days);
+}
+function csvRangeDays(){
+  return summaryDays().map(k => ({ key:k, s: summaryFor(k) }));
+}
+function salesInRange(){
+  const keys = new Set(summaryDays());
+  return S.sales.filter(x => keys.has(dkey(x.time)));
+}
+function csvBuild(dsets){
+  const all = dsets.flatMap(d => d.s.sales);
+  const A = csvItems(all), B = csvSales(all), C = csvSummary(dsets);
+  const parts = [];
+  if(A.length > 1) parts.push('# A · 貨品明細（一列一貨品）\n' + A.join('\r\n'));
+  if(B.length > 1) parts.push('# B · 單據（一單一行）\n' + B.join('\r\n'));
+  if(C.length > 1) parts.push('# C · 每日總覽\n' + C.join('\r\n'));
+  return parts.join('\r\n\r\n');
+}
+
+function csvDaysText(){
+  return csvBuild(summaryDays().map(k => ({ key:k, s: summaryFor(k) })));
+}
+
+// 由今日向前推 days 日（不含未來）
+function summaryDays(){
+  const out = [];
+  const today = todayKey();
+  let k = summaryDate;
+  for(let i = 0; i < (csvRangeN || 1); i++){
+    out.push(k);
+    const nk = shiftKey(k, -1);
+    if(nk >= today || nk <= '1970-01-01') break;
+    k = nk;
+  }
+  return out;
+}
+
+function csvN(n){
+  csvRangeN = n;
+  render();
+  toast('總結範圍：' + (n === 1 ? '當日' : '最近 ' + n + ' 日'));
+}
+
+const CSV_HD_A = ['日期','檔口','時間','貨品','類別','單價','數量','原價','優惠分攤','實收'];
+const CSV_HD_B = ['日期','檔口','單號','時間','件數','原價','優惠','膠袋費','抹毫子','應收','實收','貨品明細'];
+const CSV_HD_C = ['日期','檔口','單數','件數','原價','優惠','膠袋費','抹毫子','實收','平均單'];
+
+function csvCell(v){
+  const s = String(v == null ? '' : v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function csvRow(arr){ return arr.map(csvCell).join(','); }
+const csvNf = n => r2(Number(n) || 0).toFixed(2);
+
+// A：一件貨一行（含優惠分攤 — 優惠係按比例攤落每一行）
+function csvItems(sales){
+  const rows = [csvRow(CSV_HD_A)];
+  sales.slice().sort((a,b) => a.time - b.time).forEach(sl => {
+    const lineGross = sl.lines.reduce((a,l) => a + (l.gross != null ? l.gross : l.unitPrice * l.qty), 0);
+    const off = (sl.discount != null) ? sl.discount
+      : Math.max(0, lineGross - ((sl.total != null) ? sl.total : lineGross));
+    const d = prettyDate(dkey(sl.time)).split(' ')[0];
+    sl.lines.forEach(l => {
+      const g = l.gross != null ? l.gross : l.unitPrice * l.qty;
+      const share = lineGross > 0 && off > 0 ? r2(off * g / lineGross) : 0;
+      const cc = l.cat || catOf(getProduct(l.productId)) || '';
+      const nm = (l.name != null && l.name !== '') ? l.name : (getProduct(l.productId)?.name || l.productId);
+      rows.push(csvRow([d, S.stallName, timeOf(sl.time), nm, cc,
+        csvNf(l.unitPrice), l.qty, csvNf(g), csvNf(share), csvNf(r2(g - share))]));
+    });
+  });
+  return rows;
+}
+
+// B：一單一行
+function csvSales(sales){
+  const rows = [csvRow(CSV_HD_B)];
+  sales.slice().sort((a,b) => a.time - b.time).forEach((sl, i) => {
+    const lineGross = sl.lines.reduce((a,l) => a + (l.gross != null ? l.gross : l.unitPrice * l.qty), 0);
+    const tot = (sl.total != null) ? sl.total : lineGross;
+    const off = (sl.discount != null) ? sl.discount : Math.max(0, lineGross - tot);
+    const det = sl.lines.map(l => {
+      const cc = l.cat || catOf(getProduct(l.productId)) || '';
+      const nm = (l.name != null && l.name !== '') ? l.name : (getProduct(l.productId)?.name || l.productId);
+      return `${nm}${cc ? `（${cc}）` : ''}×${l.qty}`;
+    }).join('、');
+    rows.push(csvRow([prettyDate(dkey(sl.time)).split(' ')[0], S.stallName,
+      String(i + 1).padStart(3, '0'), timeOf(sl.time),
+      sl.lines.reduce((a,l) => a + l.qty, 0),
+      csvNf(lineGross), csvNf(off), csvNf(sl.bagFee), csvNf(sl.roundAdj),
+      csvNf(sl.calcTotal != null ? sl.calcTotal : r2(lineGross - off)),
+      csvNf(tot), det]));
+  });
+  return rows;
+}
+
+// C：每日 × 付款方式
+function csvSummary(dsets){
+  const rows = [csvRow(CSV_HD_C)];
+  dsets.forEach(({ key, s }) => {
+    rows.push(csvRow([prettyDate(key).split(' ')[0], S.stallName,
+      s.orderCount, s.itemCount, csvNf(s.gross), csvNf(s.discount),
+      csvNf(s.bagFee), csvNf(s.roundAdj), csvNf(s.revenue), csvNf(s.avgOrder)]));
+  });
+  return rows;
+}
+
+function csvDownload(){
+  const text = '\ufeff' + csvRangeText();
+  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const keys = summaryDays();
+  const nm = `埋數_${keys[keys.length-1]}${keys.length > 1 ? '_' + keys[0] : ''}.csv`;
+  a.href = url; a.download = nm;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast('已下載 ' + nm);
+}
+
+async function csvCopy(){
+  try{
+    await navigator.clipboard.writeText(csvRangeText());
+    toast('已複製 CSV，可貼去 Excel／Sheets');
+  }catch(e){
+    overlayOpen = true;
+    $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
+      <div class="sheet" onclick="event.stopPropagation()">
+        <div class="grab"></div><h2>CSV 總結</h2>
+        <div class="hint" style="margin-bottom:8px">長按全選複製，貼去 Excel／Sheets</div>
+        <textarea readonly style="width:100%;height:44vh;border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:12px;line-height:1.45;font-family:ui-monospace,monospace">${esc(csvRangeText())}</textarea>
+        <div class="rowbtns"><button class="btn-main" style="flex:1;justify-content:center" onclick="closeOverlay()">關閉</button></div>
+      </div></div>`;
+  }
 }
 
 /* ---------- 分享報告 ---------- */
