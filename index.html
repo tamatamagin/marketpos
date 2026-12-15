@@ -229,10 +229,17 @@
     display:flex;flex-direction:column;
     animation:up .2s cubic-bezier(.2,.9,.2,1)
   }
+  @supports (max-height:100dvh){
+    .sheet{max-height:92dvh}
+  }
   .sheet > .grab,.sheet > h2{flex:0 0 auto}
   .sheetbody{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;min-height:0;margin:0 -4px;padding:0 4px}
   .sheet .rowbtns{flex:0 0 auto;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-  .sheet .fixedfoot{flex:0 0 auto}
+  /* 收款步驟內容全喺 fixedfoot：Firefox 下 sheetbody 會變 0 高，
+     所以 fixedfoot 本身都要可滾，先拉到落去 */
+  .sheet .fixedfoot{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  /* Firefox 手機：sheetbody 被 flex 收成 0 高 → 用 flex-basis 保底，令兩層都可滾 */
+  .sheet .sheetbody{flex-basis:auto}
   .sheet .qtyline{font-size:13px;font-weight:700;color:var(--muted);margin:-4px 0 10px}
  .payqty{text-align:center;padding:14px 8px 6px}
  .payqty .pq-num{font-size:26px;font-weight:800;letter-spacing:.5px;color:var(--olive)}

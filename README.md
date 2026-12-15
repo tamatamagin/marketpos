@@ -88,6 +88,17 @@
 
 有相嘅貨品照舊顯示相片。
 
+## Firefox 手機：收款頁拉唔落去（已修）
+
+**成因**：收款步驟嘅內容全部擺喺 `.fixedfoot`，而 Firefox 手機版將 `.sheetbody`（`flex:1 1 auto`）計算成 **0 高** → 冇嘢可以滾。
+
+**修法**：
+- `.sheet .fixedfoot` 加 `flex:0 1 auto; min-height:0; overflow-y:auto` → 收款區本身可滾
+- `.sheet .sheetbody` 加 `flex-basis:auto` → 唔会被 flex 收成 0
+- `.sheet` 加 `@supports (max-height:100dvh){ max-height:92dvh }` → 手機地址列收起／彈出時高度啱
+
+實測 Firefox ＋ Chrome、390×844 ＋ 375×667 全部：收款區可滾、底部「‹ 返回／確認收款」睇到。
+
 ## 語言（En / 中文）
 
 **設定 → 語言** 切換，成個 app 即刻轉。
