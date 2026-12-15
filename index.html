@@ -3060,10 +3060,10 @@ function csvN(n){
 }
 
 const CSV_HD_EN_A = ['Date','Stall','Time','Item','Category','Unit price','Qty','Gross','Discount share','Actual'];
-const CSV_HD_EN_B = ['Date','Stall','Sale no','Time','Items','Gross','Discount','Bag fee','Rounding','No change','Got','Change','Due','Actual','Items detail'];
+const CSV_HD_EN_B = ['Date','Stall','Sale no','Time','Payment method','Items','Gross','Discount','Bag fee','Rounding','No change','Got','Change','Actual received','Due','Items detail'];
 const CSV_HD_EN_C = ['Date','Stall','Orders','Items','Gross','Discount','Bag fee','Rounding','No change','Actual','Avg order'];
 const CSV_HD_ZH_A = ['日期','檔口','時間','貨品','類別','單價','數量','原價','優惠分攤','實收'];
-const CSV_HD_ZH_B = ['日期','檔口','單號','時間','件數','原價','優惠','膠袋費','抹毫子','唔使找續','客人俾','找續','應收','實收','貨品明細'];
+const CSV_HD_ZH_B = ['日期','檔口','單號','時間','付款方式','件數','原價','優惠','膠袋費','抹毫子','唔使找續','客人俾','找續','實收（唔使搵）','應收','貨品明細'];
 const CSV_HD_ZH_C = ['日期','檔口','單數','件數','原價','優惠','膠袋費','抹毫子','唔使找續','實收','平均單'];
 // CSV 日期：英文 YYYY-MM-DD（Excel 唔會拆），中文 12月15日
 const csvDate = ts => {
@@ -3112,13 +3112,20 @@ function csvSales(sales){
       const nm = lineName(l);
       return `${nm}${cc ? (lang==='en'?`(${cc})`:`（${cc}）`) : ''}×${l.qty}`;
     }).join('、');
+    // 付款方式（英文用 enPayLabel）
+    const payM = lang === 'en' ? enPayLabel(sl.payMethod) : (sl.payMethod || '現金');
+    // 實收（唔使搵）：唔使找續嗰單，客人俾嘅就係實收；否則同 total 同數
+    const actualNoChange = sl.noChange
+      ? (sl.cashGiven != null ? csvNf(sl.cashGiven) : csvNf(tot))
+      : '';
     rows.push(csvRow([csvDate(sl.time), S.stallName,
-      String(i + 1).padStart(3, '0'), timeOf(sl.time),
+      String(i + 1).padStart(3, '0'), timeOf(sl.time), payM,
       sl.lines.reduce((a,l) => a + l.qty, 0),
       csvNf(lineGross), csvNf(off), csvNf(sl.bagFee), csvNf(sl.roundAdj),
       sl.noChange ? 'Y' : '',
       sl.cashGiven != null ? csvNf(sl.cashGiven) : '',
       sl.change != null ? csvNf(sl.change) : '',
+      actualNoChange,
       csvNf(sl.calcTotal != null ? sl.calcTotal : r2(lineGross - off)),
       csvNf(tot), det]));
   });
