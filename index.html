@@ -1175,70 +1175,66 @@ function renderSet(){
         <div class="bundle">
           <div class="hd">
             <div class="t">${esc(bundleLabel(b))}</div>
-            <button class="del" onclick="delBundle(${i})" title="刪除">✕</button>
+            <button class="del" onclick="delBundle(${i})" title="${lang==='en'?'Delete':'刪除'}">✕</button>
           </div>
-          <div class="blabel">組合內容（買齊呢幾樣就觸發）</div>
+          <div class="blabel">${lang==='en'?'Bundle contents (triggers when all are bought)':'組合內容（買齊呢幾樣就觸發）'}</div>
           ${b.items.map((it, k) => `
             <div class="gr">
               <select onchange="updItem(${i}, ${k}, 'ref', this.value)">
-                <optgroup label="類別">
-                  ${allCats().map(c => `<option value="cat:${esc(c)}" ${it.cat === c ? 'selected' : ''}>【${esc(c)}】</option>`).join('')}
-                  <option value="__newcat__">＋ 新類別…</option>
+                <optgroup label="${lang==='en'?'Categories':'類別'}">
+                  ${allCats().map(c => `<option value="cat:${esc(c)}" ${it.cat === c ? 'selected' : ''}>【${esc(catDisp(c))}】</option>`).join('')}
+                  <option value="__newcat__">＋ ${lang==='en'?'New category…':'新類別…'}</option>
                 </optgroup>
-                <optgroup label="單件貨品">
+                <optgroup label="${lang==='en'?'Single product':'單件貨品'}">
                   ${activeProducts().map(p =>
-                    `<option value="p:${p.id}" ${it.productId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+                    `<option value="p:${p.id}" ${it.productId === p.id ? 'selected' : ''}>${esc(lang==='en'?(nameOf(p)||p.name):p.name)}</option>`).join('')}
                 </optgroup>
               </select>
               <span class="u">×</span>
               <input type="number" min="1" step="1" value="${it.qty}"
                 onchange="updItem(${i}, ${k}, 'qty', this.value)">
               ${b.items.length > 1
-                ? `<button class="del2" onclick="delItem(${i}, ${k})" title="移除">✕</button>` : ''}
+                ? `<button class="del2" onclick="delItem(${i}, ${k})" title="${lang==='en'?'Remove':'移除'}">✕</button>` : ''}
             </div>`).join('')}
-          <button class="additem" onclick="addItem(${i})">＋ 加多一項（類別或貨品）</button>
+          <button class="additem" onclick="addItem(${i})">＋ ${lang==='en'?'Add another item (category or product)':'加多一項（類別或貨品）'}</button>
           <div class="gr" style="margin-top:9px">
             <select onchange="updBundle(${i}, 'kind', this.value)">
-              <option value="pct" ${b.kind === 'pct' ? 'selected' : ''}>全個組合打折</option>
-              <option value="amt" ${b.kind === 'amt' ? 'selected' : ''}>全個組合減幾錢</option>
-              <option value="fixed" ${b.kind === 'fixed' ? 'selected' : ''}>加購價（某樣每件幾錢）</option>
+              <option value="pct" ${b.kind === 'pct' ? 'selected' : ''}>${lang==='en'?'Discount whole bundle':'全個組合打折'}</option>
+              <option value="amt" ${b.kind === 'amt' ? 'selected' : ''}>${lang==='en'?'Take money off whole bundle':'全個組合減幾錢'}</option>
+              <option value="fixed" ${b.kind === 'fixed' ? 'selected' : ''}>${lang==='en'?'Add-on price (each of one item)':'加購價（某樣每件幾錢）'}</option>
             </select>
             <input type="number" min="0" step="1" value="${b.value}"
               onchange="updBundle(${i}, 'value', this.value)">
             <span class="u">${
               b.kind === 'amt' ? '$'
-              : b.kind === 'fixed' ? '蚊／件'
-              : '折（85 = 八五折）'}</span>
+              : b.kind === 'fixed' ? (lang==='en'?'$ / pc':'蚊／件')
+              : (lang==='en'?'off (85 = 15% off)':'折（85 = 八五折）')}</span>
           </div>
           ${b.kind === 'fixed' ? `
           <div class="gr" style="margin-top:7px">
-            <span class="u">限幾多件有特價</span>
+            <span class="u">${lang==='en'?'How many at special price':'限幾多件有特價'}</span>
             <select onchange="updBundle(${i}, 'fixedLimit', this.value)">
-              <option value="" ${b.fixedLimit === null || b.fixedLimit === undefined || b.fixedLimit === '' ? 'selected' : ''}>不限件數（全部都用特價）</option>
-              <option value="1" ${Number(b.fixedLimit) === 1 ? 'selected' : ''}>只限 1 件</option>
-              <option value="2" ${Number(b.fixedLimit) === 2 ? 'selected' : ''}>只限 2 件</option>
-              <option value="3" ${Number(b.fixedLimit) === 3 ? 'selected' : ''}>只限 3 件</option>
-              <option value="4" ${Number(b.fixedLimit) === 4 ? 'selected' : ''}>只限 4 件</option>
-              <option value="5" ${Number(b.fixedLimit) === 5 ? 'selected' : ''}>只限 5 件</option>
-              <option value="10" ${Number(b.fixedLimit) === 10 ? 'selected' : ''}>只限 10 件</option>
-              <option value="__n__" ${b.fixedLimit && ![1,2,3,4,5,10].includes(Number(b.fixedLimit)) ? 'selected' : ''}>自己打數字…</option>
+              <option value="" ${b.fixedLimit === null || b.fixedLimit === undefined || b.fixedLimit === '' ? 'selected' : ''}>${lang==='en'?'No limit (all at special price)':'不限件數（全部都用特價）'}</option>
+              ${[1,2,3,4,5,10].map(n =>
+                `<option value="${n}" ${Number(b.fixedLimit) === n ? 'selected' : ''}>${lang==='en'?`Limit ${n}`:`只限 ${n} 件`}</option>`).join('')}
+              <option value="__n__" ${b.fixedLimit && ![1,2,3,4,5,10].includes(Number(b.fixedLimit)) ? 'selected' : ''}>${lang==='en'?'Type a number…':'自己打數字…'}</option>
             </select>
-            ${b.fixedLimit && ![1,2,3,4,5,10].includes(Number(b.fixedLimit)) ? `<span class="u">${b.fixedLimit} 件</span>` : ''}
+            ${b.fixedLimit && ![1,2,3,4,5,10].includes(Number(b.fixedLimit)) ? `<span class="u">${b.fixedLimit} ${lang==='en'?'pcs':'件'}</span>` : ''}
           </div>
           <div class="gr" style="margin-top:7px">
-            <span class="u">邊樣減價</span>
+            <span class="u">${lang==='en'?'Discount which item':'邊樣減價'}</span>
             <select onchange="updBundle(${i}, 'targetRef', this.value)">
               ${b.items.map(it => {
                 if(it.cat){
-                  return `<option value="cat:${esc(it.cat)}" ${b.targetCat === it.cat ? 'selected' : ''}>【${esc(it.cat)}】</option>`;
+                  return `<option value="cat:${esc(it.cat)}" ${b.targetCat === it.cat ? 'selected' : ''}>【${esc(catDisp(it.cat))}】</option>`;
                 }
                 const p = getProduct(it.productId);
-                return `<option value="p:${it.productId}" ${b.targetId === it.productId ? 'selected' : ''}>${esc(p ? p.name : '已刪貨品')}</option>`;
+                return `<option value="p:${it.productId}" ${b.targetId === it.productId ? 'selected' : ''}>${esc(lang==='en'?(nameOf(p)||p.name):(p?p.name:'已刪貨品'))}</option>`;
               }).join('')}
             </select>
           </div>` : ''}
         </div>`).join('') : ''}
-      <button class="addbundle" onclick="addBundle()">＋ 加組合優惠</button>
+      <button class="addbundle" onclick="addBundle()">＋ ${lang==='en'?'Add bundle deal':'加組合優惠'}</button>
     </div>
 
     <div class="setsec">
@@ -1839,6 +1835,19 @@ function catQty(cat){
 }
 
 // 所有用過嘅類別（設定頁下拉用）
+// 類別中→英對照（用產品嘅 catEn；冇就用中文）
+function catEnOf(c){
+  const key = String(c || '');
+  for(const p of S.products){
+    if(catOf(p) === key){
+      const en = String(p.catEn || '').trim();
+      if(en) return en;
+    }
+  }
+  return key;
+}
+function catDisp(c){ return lang === 'en' ? catEnOf(c) : c; }
+
 function allCats(){
   const set = new Set();
   S.products.forEach(p => { const c = catOf(p); if(c) set.add(c); });
@@ -2087,23 +2096,31 @@ function shortName(n){
 
 // 組合入面一項嘅顯示名（貨品名 或 類別名）
 function itemName(it){
-  if(it && it.cat) return `【${shortName(it.cat)}】`;
+  if(it && it.cat){
+    return `【${shortName(catDisp(it.cat))}】`;
+  }
   const p = getProduct(it ? it.productId : null);
+  if(lang === 'en'){
+    const en = p ? String(p.nameEn || '').trim() : '';
+    return shortName(en || (p ? p.name : 'Deleted item'));
+  }
   return shortName(p ? p.name : '已刪貨品');
 }
 function itemFullName(it){
-  if(it && it.cat) return `${shortName(it.cat)}（全類）`;
+  if(it && it.cat) return `${shortName(catNameOf({cat: it.cat, catEn: it.catEn}) || it.cat)}${lang==='en'?' (all in category)':'（全類）'}`;
   const p = getProduct(it ? it.productId : null);
+  if(lang === 'en'){ const en = p ? String(p.nameEn || '').trim() : ''; return shortName(en || (p ? p.name : 'Deleted item')); }
   return shortName(p ? p.name : '已刪貨品');
 }
 
 // 加購價限件數：null = 無限；N = 只限頭 N 件
 function limLabel(b){
   if(b.kind !== 'fixed') return '';
+  const E = lang === 'en';
   const n = b.fixedLimit;
-  if(n === null || n === undefined || n === '') return '（不限件數）';
+  if(n === null || n === undefined || n === '') return E ? ' (no limit)' : '（不限件數）';
   const v = Math.max(0, Math.floor(Number(n) || 0));
-  return v > 0 ? `（只限 ${v} 件）` : '（不限件數）';
+  return v > 0 ? `${E?` (max ${v})`:`（只限 ${v} 件）`}` : (E ? ' (no limit)' : '（不限件數）');
 }
 
 function bundleLabel(b){
@@ -2113,21 +2130,26 @@ function bundleLabel(b){
     const nm = itemName(it);
     return Number(it.qty) > 1 ? `${nm}×${it.qty}` : nm;
   });
-  const combo = names.join(' ＋ ');
+  const E = lang === 'en';
+  const plus = E ? ' + ' : ' ＋ ';
+  const combo = names.join(plus);
   if(b.kind === 'fixed'){
-    const tn = b.targetCat ? `【${shortName(b.targetCat)}】` : shortName((getProduct(b.targetId) || {}).name || '貨品');
+    const tgt = b.targetCat
+      ? catDisp(b.targetCat)
+      : (getProduct(b.targetId) ? nameOf(getProduct(b.targetId)) : 'Item');
+    const tn = `【${shortName(tgt)}】`;
     const others = items.filter(it => !(b.targetCat ? it.cat === b.targetCat : it.productId === b.targetId));
     if(!others.length){
       const self = items[0];
-      return `買 ${tn} ${Number(self && self.qty) || 1} 件 · 每件 ${money(v)}${limLabel(b)}`;
+      return `${E?'Buy':'買'} ${tn} ${Number(self && self.qty) || 1}${E?(Number(self&&self.qty)>1?' pcs':' pc'):' 件'} · ${E?'each':'每件'} ${money(v)}${limLabel(b)}`;
     }
     const cond = others.map(it => {
       const nm = itemName(it);
       return Number(it.qty) > 1 ? `${nm}×${it.qty}` : nm;
-    }).join(' ＋ ');
-    return `買 ${cond} → ${tn} 每件 ${money(v)}${limLabel(b)}`;
+    }).join(plus);
+    return `${E?'Buy':'買'} ${cond} → ${tn} ${E?'each':'每件'} ${money(v)}${limLabel(b)}`;
   }
-  if(b.kind === 'amt') return `${combo} 減 ${money(v)}`;
+  if(b.kind === 'amt') return `${combo} ${E?'off':'減'} ${money(v)}`;
   return `${combo} ${zheLabel(v)}`;
 }
 

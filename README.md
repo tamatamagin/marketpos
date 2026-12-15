@@ -99,6 +99,28 @@
 
 實測 Firefox ＋ Chrome、390×844 ＋ 375×667 全部：收款區可滾、底部「‹ 返回／確認收款」睇到。
 
+## 優惠／組合 editor 雙語
+
+| | 英文 |
+|---|---|
+| 組合內容 label | Bundle contents (triggers when all are bought) |
+| ＋ 加多一項 | ＋ Add another item (category or product) |
+| ＋ 加組合優惠 | ＋ Add bundle deal |
+| optgroup | Categories / Single product |
+| ＋ 新類別 | ＋ New category… |
+| 全個組合打折 | Discount whole bundle |
+| 全個組合減幾錢 | Take money off whole bundle |
+| 加購價 | Add-on price (each of one item) |
+| 蚊／件 | $ / pc |
+| 折（85 = 八五折） | off (85 = 15% off) |
+| 限幾多件有特價 | How many at special price |
+| 只限 N 件 / 不限件數 | Limit N / No limit (all at special price) |
+| 自己打數字 | Type a number… |
+| 邊樣減價 | Discount which item |
+| 刪除／移除 | Delete / Remove |
+| 組合標題 | 【Middle East Soap】×2 10% off、Buy … each $60 (max 2) |
+| 類別顯示 | `catEnOf()` 用產品嘅 catEn 對照；冇填 fallback 中文 |
+
 ## 雙語貨品名／類別
 
 貨品編輯器加咗兩個欄：**Product name (EN)** ＋ **Category (EN)**。
