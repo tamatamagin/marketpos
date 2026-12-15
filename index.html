@@ -127,6 +127,12 @@
   .catfade{position:absolute;right:0;top:0;bottom:2px;width:28px;pointer-events:none;
     background:linear-gradient(90deg,rgba(243,237,225,0),var(--cream))}
   .catfade.hide{display:none}
+  .enpaynote{display:none}
+  /* ---------- 語言按鈕 ---------- */
+  .langrow{display:flex;gap:8px;margin:9px 0 4px}
+  .langbtn{flex:1;padding:13px 10px;border-radius:12px;border:1.5px solid var(--line);
+    background:#fff;font:inherit;font-size:15px;font-weight:800;color:var(--ink)}
+  .langbtn.on{background:var(--olive);border-color:var(--olive);color:#fff}
   /* ---------- CSV 總結 ---------- */
   .csvbox{border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;margin:10px 0 4px;background:#fff}
   .cshd{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;color:var(--ink)}
@@ -615,9 +621,17 @@ const shiftKey = (k, n) => {
   return dkey(dt.getTime());
 };
 const WEEK = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+const WEEK_EN = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const prettyDateEn = k => {
+  const [y,m,d] = k.split('-').map(Number);
+  const dt = new Date(y, m-1, d);
+  return `${MONTHS_EN[dt.getMonth()]} ${d}, ${y} ${WEEK_EN[dt.getDay()]}`;
+};
 const prettyDate = k => {
   const [y,m,d] = k.split('-').map(Number);
   const dt = new Date(y, m-1, d);
+  if(lang === 'en') return prettyDateEn(k);
   return `${m}月${d}日 ${WEEK[dt.getDay()]}`;
 };
 const timeOf = ts => {
@@ -625,13 +639,101 @@ const timeOf = ts => {
   return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
 };
 
+/* ---------- 語言（i18n） ---------- */
+const LANGS = { zh: '中文', en: 'English' };
+
+// UI 字串。zh 原文、en 譯文。用 T('key') 攞。
+const STR = {
+  // 分頁
+  navSell:   ['開單', 'Sell'],
+  navProd:   ['產品', 'Products'],
+  navSum:    ['埋數', 'Summary'],
+  navSet:    ['設定', 'Settings'],
+  // 通用
+  confirm:   ['確認', 'Confirm'],
+  cancel:    ['取消', 'Cancel'],
+  delete:    ['刪除', 'Delete'],
+  save:      ['儲存', 'Save'],
+  back:      ['返回', 'Back'],
+  copy:      ['複製', 'Copy'],
+  download:  ['下載', 'Download'],
+  restore:   ['還原', 'Restore'],
+  // 開單
+  cartEmpty: ['仲未有貨品', 'No products yet'],
+  goAdd:     ['去加貨品', 'Add products'],
+  checkItems:['核對貨品', 'Check items'],
+  payTitle:  ['收款', 'Payment'],
+  paid:      ['已收款', 'Paid'],
+  total:     ['總數', 'Total'],
+  actual:    ['實收', 'Actual'],
+  all:       ['全部', 'All'],
+  uncategorised: ['未分類', 'Uncategorised'],
+  soldOut:   ['賣晒', 'Sold out'],
+  left:      ['剩', 'Left'],
+  items:     ['件', 'items'],
+  qtyAll:    ['共', 'Total'],
+  // 收款
+  cash:      ['現金', 'Cash'],
+  change:    ['找續', 'Change'],
+  overpaid:  ['收多', 'Over by'],
+  short:     ['仲欠', 'Still short'],
+  exact:     ['啱啱好', 'Exact'],
+  giveHowMuch:['客人俾幾多（現金）', 'Customer gives (cash)'],
+  orType:    ['或自己打銀碼', 'Or type amount'],
+  bagFee:    ['膠袋費', 'Bag fee'],
+  noChange:  ['唔使找續', 'No change needed'],
+  payMethod: ['付款方式', 'Payment method'],
+  confirmPay:['確認收款', 'Confirm payment'],
+  qrHint:    ['請客人掃碼付款', 'Scan to pay'],
+  // 埋數
+  revenue:   ['總收入', 'Revenue'],
+  orders:    ['單數', 'Orders'],
+  itemsCount:['件數', 'Items'],
+  avgOrder:  ['平均單', 'Avg order'],
+  discount:  ['優惠', 'Discount'],
+  grossTotal:['原價總數', 'Gross total'],
+  discountOff:['優惠減咗', 'Discount off'],
+  stockLeft: ['收檔剩貨', 'Stock left'],
+  sales:     ['單據', 'Sales'],
+  salesQty:  ['貨品銷量', 'Sales by item'],
+  noSales:   ['呢日未有單', 'No sales that day'],
+  backToday: ['返今日', 'Today'],
+  today:     ['今日', 'Today'],
+  // 設定
+  stallName: ['檔口名', 'Stall name'],
+  payMethods:['收款方式', 'Payment methods'],
+  qrCodes:   ['收款碼', 'QR codes'],
+  data:      ['資料', 'Data'],
+  backup:    ['資料備份', 'Backup'],
+  langSec:   ['語言', 'Language'],
+  // CSV
+  csvTitle:  ['CSV 總結', 'CSV summary'],
+  csvDay:    ['當日', 'This day'],
+  csvRecent: ['最近', 'Last'],
+  csvA:      ['A 貨品明細（一列一貨品）', 'A · Item detail (one row per item)'],
+  csvB:      ['B 單據（一單一行）', 'B · Sales (one row per sale)'],
+  csvC:      ['C 每日總覽', 'C · Daily overview'],
+  csvCopyHint:['長按全選複製，貼去 Excel／Sheets', 'Long-press to select all, paste into Excel/Sheets'],
+  // 抹毫子
+  roundSec:  ['抹毫子（實收）', 'Round off (actual)'],
+  roundHint: ['折完有毫子，可以自動抹到整數。現金同電子支付分開設定 — 電子支付其實收得足，通常唔使抹。',
+              'Discounted totals may have cents. Round cash and e-payments separately.'],
+  roundOff:  ['唔抹（收足）', 'No rounding'],
+  roundDown: ['向下抹（收少啲）', 'Round down'],
+  roundUp:   ['向上進（收多啲）', 'Round up'],
+  roundHalf: ['四捨五入', 'Round to nearest'],
+  roundUnit: ['抹到', 'Round to'],
+  roundNow:  ['而家', 'Now'],
+};
+const T = k => (STR[k] ? STR[k][lang === 'en' ? 1 : 0] : k);
+
 /* ---------- 資料 ---------- */
 const ALL_PAYS = ['現金','PayMe','轉數快','支付寶','其他'];
 const BLANK = () => ({ products: [], sales: [], stallName: '我的檔口', qrCodes: {},
   enabledPays: ALL_PAYS.slice(), pendingCats: [],
   promo: { orderZhe: 100, bundles: [] },
   round: { cash: { mode: 'off', unit: 1 }, epay: { mode: 'off', unit: 1 } },
-  quickCats: [] });
+  quickCats: [], lang: 'zh' });
 let S = BLANK();
 
 function load(){
@@ -659,6 +761,7 @@ function load(){
           return { cash: one(rd.cash), epay: one(rd.epay) };
         })(),
         quickCats: Array.isArray(o.quickCats) ? o.quickCats.map(String).filter(Boolean) : [],
+        lang: (o.lang === 'en' || o.lang === 'zh') ? o.lang : 'zh',
         promo: (() => {
           const pr = (o.promo && typeof o.promo === 'object') ? o.promo : {};
           let zhe = Number(pr.orderZhe);
@@ -760,7 +863,9 @@ function summaryFor(key){
 }
 
 /* ---------- 抹毫子（rounding） ---------- */
+const ROUND_MODES_EN = { off:'No rounding', down:'Round down', up:'Round up', half:'Round to nearest' };
 const ROUND_MODES = { off:'唔抹（收足）', down:'向下抹（收少啲）', up:'向上進（收多啲）', half:'四捨五入' };
+const rmLabel = m => (lang === 'en' ? ROUND_MODES_EN[m] : ROUND_MODES[m]) || m;
 const ROUND_UNITS = [0.5, 1, 5, 10];
 
 function roundCfg(){
@@ -790,7 +895,7 @@ function roundFor(pay, amount){
 function roundLabel(c){
   if(!c || c.mode === 'off') return '唔抹';
   const u = c.unit === 0.5 ? '5毫' : '$' + c.unit;
-  return (ROUND_MODES[c.mode] || '') + ' · ' + u;
+  return (rmLabel(c.mode) || '') + ' · ' + u;
 }
 
 /* ---------- 狀態 ---------- */
@@ -802,6 +907,7 @@ let cart = new Map();          // productId -> qty
 let payOverride = null;        // 收款頁手動改實收（null = 用自動計）
 let noChangeOn = false;        // 現金：唔使找續（客人俾多唔找）
 let sellCat = '全部';          // 開單頁類別篩選
+let lang = 'zh';                // 語言（zh / en）
 let bagFeeOn = false;          // 膠袋費 +$1
 let summaryDate = todayKey();
 let csvRangeN = 1;               // CSV 總結範圍（1 = 當日）
@@ -876,22 +982,22 @@ function renderTop(){
     const s = summaryFor(todayKey());
     top.innerHTML = `<header class="topbar">
       <h1>${esc(S.stallName)}</h1>
-      <div class="sub">今日 ${money(s.revenue)} · ${s.orderCount} 單</div>
+      <div class="sub">${T('today')} ${money(s.revenue)} · ${s.orderCount} ${lang==='en'?'orders':'單'}</div>
     </header>`;
   } else if(tab === 'prod'){
     top.innerHTML = `<header class="topbar plain">
-      <h1 class="grow" style="font-size:20px">貨品設定</h1>
+      <h1 class="grow" style="font-size:20px">${lang==='en'?'Products':'貨品設定'}</h1>
       <button class="iconbtn ${delMode ? 'on' : ''}" onclick="toggleDelMode()"
-        title="${delMode ? '退出刪除' : '批量刪除'}">${delMode ? '✕' : '🗑'}</button>
+        title="${delMode ? (lang==='en'?'Exit':'退出刪除') : (lang==='en'?'Batch delete':'批量刪除')}">${delMode ? '✕' : '🗑'}</button>
     </header>`;
   } else if(tab === 'set'){
     top.innerHTML = `<header class="topbar plain">
-      <h1 class="grow" style="font-size:20px">設定</h1>
+      <h1 class="grow" style="font-size:20px">${T('navSet')}</h1>
     </header>`;
   } else {
     top.innerHTML = `<header class="topbar plain">
-      <h1 class="grow" style="font-size:20px">埋數</h1>
-      <button class="iconbtn" onclick="shareReport()" title="分享報告">↗</button>
+      <h1 class="grow" style="font-size:20px">${T('navSum')}</h1>
+      <button class="iconbtn" onclick="shareReport()" title="${lang==='en'?'Share report':'分享報告'}">↗</button>
     </header>`;
   }
 }
@@ -905,17 +1011,17 @@ function renderBottom(){
     const c0 = calcCart();
     b.innerHTML = `<div class="cartbar">
       <div class="l">
-        <div class="n">${n} 件${c0.hasPromo ? ` · 慳 ${money(c0.saved)}` : ''}</div>
+        <div class="n">${n} ${lang==='en'?'items':'件'}${c0.hasPromo ? ` · ${lang==='en'?'save':'慳'} ${money(c0.saved)}` : ''}</div>
         <div class="t">${money(t)}</div>
       </div>
-      <button class="btn-main" ${n ? '' : 'disabled'} onclick="openCart()">🧾 埋單</button>
+      <button class="btn-main" ${n ? '' : 'disabled'} onclick="openCart()">🧾 ${lang==='en'?'Checkout':'埋單'}</button>
     </div>
     <nav class="tabbar">
-      ${navBtn('sell','🛍','開單')}${navBtn('prod','📦','產品')}${navBtn('sum','📊','埋數')}${navBtn('set','⚙️','設定')}
+      ${navBtn('sell','🛍',T('navSell'))}${navBtn('prod','📦',T('navProd'))}${navBtn('sum','📊',T('navSum'))}${navBtn('set','⚙️',T('navSet'))}
     </nav>`;
   } else {
     b.innerHTML = `<nav class="tabbar">
-      ${navBtn('sell','🛍','開單')}${navBtn('prod','📦','產品')}${navBtn('sum','📊','埋數')}${navBtn('set','⚙️','設定')}
+      ${navBtn('sell','🛍',T('navSell'))}${navBtn('prod','📦',T('navProd'))}${navBtn('sum','📊',T('navSum'))}${navBtn('set','⚙️',T('navSet'))}
     </nav>`;
   }
 }
@@ -945,21 +1051,31 @@ function roundRows(){
       <div class="gr">
         <select onchange="setRound('${key}','mode',this.value)">
           ${Object.keys(ROUND_MODES).map(m =>
-            `<option value="${m}" ${c.mode === m ? 'selected' : ''}>${ROUND_MODES[m]}</option>`).join('')}
+            `<option value="${m}" ${c.mode === m ? 'selected' : ''}>${rmLabel(m)}</option>`).join('')}
         </select>
       </div>
       <div class="gr" style="margin-top:7px">
-        <span class="u">抹到</span>
+        <span class="u">${T('roundUnit')}</span>
         <select onchange="setRound('${key}','unit',this.value)" ${c.mode === 'off' ? 'disabled' : ''}>
           ${ROUND_UNITS.map(u =>
-            `<option value="${u}" ${Number(c.unit) === u ? 'selected' : ''}>${u === 0.5 ? '5 毫子' : '$' + u}</option>`).join('')}
+            `<option value="${u}" ${Number(c.unit) === u ? 'selected' : ''}>${u === 0.5 ? (lang==='en'?'50c':'5 毫子') : '$' + u}</option>`).join('')}
         </select>
       </div>
-      <div class="rdsum">而家：${c.mode === 'off' ? '收足，唔抹' : roundLabel(c)}</div>
+      <div class="rdsum">${lang==='en'?'Now: ':'而家：'}${c.mode === 'off' ? (lang==='en'?'Full amount, no rounding':'收足，唔抹') : roundLabel(c)}</div>
     </div>`;
   };
-  return one('cash', '現金', '抹完唔使找毫子')
-        + one('epay', 'PayMe / 轉數快 / 支付寶', '電子支付收得足，通常唔使抹');
+  return one('cash', lang==='en'?'Cash':'現金', lang==='en'?'No coins to give':'抹完唔使找毫子')
+      + one('epay', lang==='en'?'PayMe / FPS / AlipayHK':'PayMe / 轉數快 / 支付寶',
+            lang==='en'?'E-payments receive full amount':'電子支付收得足，通常唔使抹');
+}
+
+function setLang(k){
+  if(!LANGS[k] || k === lang) return;
+  lang = k;
+  S.lang = k;
+  save();
+  render();
+  toast(k === 'en' ? 'Language: English' : '語言：中文');
 }
 
 function setRound(key, field, val){
@@ -995,7 +1111,7 @@ function renderSet(){
     else sub = '啟用中';
     return `<label class="setrow">
       <div class="txt">
-        <div class="nm">${esc(m)}</div>
+        <div class="nm">${esc(lang==='en'?enPayLabel(m):m)}</div>
         <div class="sub ${active ? (needQr && !hasQr ? 'warn' : 'ok') : ''}">${sub}</div>
       </div>
       <input type="checkbox" class="sw" ${active ? 'checked' : ''}
@@ -1007,24 +1123,24 @@ function renderSet(){
 
   v.innerHTML = `
     <div class="setsec">
-      <h3>檔口</h3>
+      <h3>${lang==='en'?'Stall':'檔口'}</h3>
       <button class="setrow tap" onclick="askStallName()">
-        <div class="txt"><div class="nm">檔口名</div>
+        <div class="txt"><div class="nm">${lang==='en'?'Stall name':'檔口名'}</div>
           <div class="sub">${esc(S.stallName)}</div></div>
         <div class="chev">›</div>
       </button>
     </div>
 
     <div class="setsec">
-      <h3>收款方式</h3>
-      <div class="hint">唔剔嘅方式，開單時唔會顯示。</div>
+      <h3>${T('payMethods')}</h3>
+      <div class="hint">${lang==='en'?'Unticked methods are hidden when selling.':'唔剔嘅方式，開單時唔會顯示。'}</div>
       ${payRows}
       ${onlyOne ? '<div class="note">至少要啟用一種付款方式。</div>' : ''}
     </div>
 
     <div class="setsec">
-      <h3>優惠</h3>
-      <div class="promonote">期間限定都得：做完想停，將折數改返 100（原價）或者刪走就得。開單時會自動計，唔使逐單撳。<br><br>
+      <h3>${T('discount')}</h3>
+      <div class="promonote">${lang==='en'?'Limited-time deals: stop by setting the discount back to 100 (full price) or deleting it. Applied automatically when selling.<br><br>':'期間限定都得：做完想停，將折數改返 100（原價）或者刪走就得。開單時會自動計，唔使逐單撳。<br><br>'}
       <b>組合優惠</b>：買齊指定嘅嘢就觸發。每項可以揀 <b>類別</b> 或者 <b>單件貨品</b>。<br>
       · <b>【中東皂】×2 減 $20</b> — 兩件皂（同款唔同款都得）<br>
       · <b>【中東皂】＋【玫瑰水】 減 $15</b> — 一件皂加一枝玫瑰水<br>
@@ -1032,11 +1148,11 @@ function renderSet(){
       用類別就唔使逐件貨品加，新貨品入同一個類別就自動跟。<br>
       <span style="color:var(--danger);font-weight:700">注意</span>：同一件貨品只會用最抵嗰一個組合，唔會兩張優惠疊加。</div>
       <div class="pctwrap">
-        <div class="lbl">全單折數</div>
+        <div class="lbl">${lang==='en'?'Order discount':'全單折數'}</div>
         <input type="number" min="1" max="100" step="1" id="f-pct"
           value="${promo.orderZhe && promo.orderZhe < 100 ? promo.orderZhe : ''}"
           placeholder="100" onchange="setOrderZhe(this.value)">
-        <div class="unit">折（90 = 九折）</div>
+        <div class="unit">${lang==='en'?'% off (90 = 10% off)':'折（90 = 九折）'}</div>
       </div>
       ${bundles.length ? bundles.map((b, i) => `
         <div class="bundle">
@@ -1109,30 +1225,40 @@ function renderSet(){
     </div>
 
     <div class="setsec">
-      <h3>抹毫子（實收）</h3>
-      <div class="hint">折完有毫子，可以自動抹到整數。現金同電子支付分開設定 — 電子支付其實收得足，通常唔使抹。</div>
+      <h3>${T('roundSec')}</h3>
+      <div class="hint">${lang==='en'?T('roundHint'):'折完有毫子，可以自動抹到整數。現金同電子支付分開設定 — 電子支付其實收得足，通常唔使抹。'}</div>
       ${roundRows()}
     </div>
 
     <div class="setsec">
-      <h3>收款碼</h3>
+      <h3>${T('qrCodes')}</h3>
       <button class="setrow tap" onclick="openQrSettings()">
-        <div class="txt"><div class="nm">PayMe / 轉數快 / 支付寶 收款碼</div>
-          <div class="sub ${qrCount === QR_PAYS.length ? 'ok' : ''}">${qrCount} / ${QR_PAYS.length} 已設定</div></div>
+        <div class="txt"><div class="nm">${lang==='en'?'PayMe / FPS / AlipayHK QR':'PayMe / 轉數快 / 支付寶 收款碼'}</div>
+          <div class="sub ${qrCount === QR_PAYS.length ? 'ok' : ''}">${qrCount} / ${QR_PAYS.length} ${lang==='en'?'set':'已設定'}</div></div>
         <div class="chev">›</div>
       </button>
     </div>
 
     <div class="setsec">
-      <h3>資料</h3>
+      <h3>${T('langSec')}</h3>
+      <div class="langrow">
+        ${Object.keys(LANGS).map(k => `
+          <button class="langbtn ${lang===k?'on':''}" onclick="setLang('${k}')">${LANGS[k]}</button>
+        `).join('')}
+      </div>
+      <div class="hint">${lang==='en'?'Switches the whole app. Your data stays as-is.':'成個 app 會轉語言。你嘅資料照舊。'}</div>
+    </div>
+
+    <div class="setsec">
+      <h3>${T('data')}</h3>
       <button class="setrow tap" onclick="openBackup()">
-        <div class="txt"><div class="nm">資料備份</div>
-          <div class="sub">下載備份檔／還原 · 貨品 ${S.products.length} 件 · 單據 ${S.sales.length} 張</div></div>
+        <div class="txt"><div class="nm">${T('backup')}</div>
+          <div class="sub">${lang==='en'?`Download / restore · ${S.products.length} products · ${S.sales.length} sales`:`下載備份檔／還原 · 貨品 ${S.products.length} 件 · 單據 ${S.sales.length} 張`}</div></div>
         <div class="chev">›</div>
       </button>
     </div>
 
-    <div class="setfoot">市集開單 · 資料只存喺呢部機</div>`;
+    <div class="setfoot">${lang==='en'?'Market POS · data stays on this device':'市集開單 · 資料只存喺呢部機'}</div>`;
 }
 
 /* ---------- 優惠設定 ---------- */
@@ -1185,7 +1311,7 @@ function setOrderZhe(v){
   n = Math.min(100, Math.max(1, n));
   p.orderZhe = n;
   save(); render();
-  toast(n >= 100 ? '已取消全單折扣' : `全單 ${zheLabel(n)}`);
+  toast(n >= 100 ? lang==='en'?'Order discount removed':'已取消全單折扣' : `${orderLabel()} ${zheLabel(n)}`);
 }
 
 function addBundle(){
@@ -1356,9 +1482,9 @@ function renderSell(){
   if(!ps.length){
     v.innerHTML = `<div class="center-empty">
       <div class="big">📦</div>
-      <div class="h">仲未有貨品</div>
-      <div>去「產品」分頁加第一件貨：名稱、價錢、數量、相片</div>
-      <button class="btn-main" style="margin-top:12px" onclick="go('prod')">去加貨品</button>
+      <div class="h">${T('cartEmpty')}</div>
+      <div>${lang==='en'?'Go to Products to add name, price, quantity, photo':'去「產品」分頁加第一件貨：名稱、價錢、數量、相片'}</div>
+      <button class="btn-main" style="margin-top:12px" onclick="go('prod')">${lang==='en'?'Add products':'去加貨品'}</button>
     </div>`;
     return;
   }
@@ -1367,11 +1493,11 @@ function renderSell(){
   const shown = cur === '全部' ? ps : ps.filter(p => (catOf(p) || '未分類') === cur);
   const nOf = c => ps.filter(p => (catOf(p) || '未分類') === c).length;
   const chip = (c, n) => `<button class="catchip ${cur===c?'on':''}"
-      onclick="setSellCat('${esc(c).replace(/'/g,"\\'")}')">${esc(c)}<span class="n">${n}</span></button>`;
+      onclick="setSellCat('${esc(c).replace(/'/g,"\'")}')">${esc(c)}<span class="n">${n}</span></button>`;
 
   v.innerHTML = `<div class="catbar"><div class="catwrap">
       <div class="catscroll" id="catscroll">
-        ${chip('全部', ps.length)}
+        ${chip(cur === '全部' ? T('all') : '全部', ps.length)}
         ${cats.map(c => chip(c, nOf(c))).join('')}
       </div>
       <div class="catfade" id="catfade"></div>
@@ -1435,16 +1561,16 @@ function sellCard(p){
     ${hasImg ? `<div class="thumb">
       <img src="${p.image}" alt="">
       ${inCart ? `<div class="badge">×${inCart}</div>` : ''}
-      ${out ? '<div class="soldout">賣晒</div>' : ''}
+      ${out ? `<div class="soldout">${T('soldOut')}</div>` : ''}
     </div>` : ''}
     <div class="body">
       ${!hasImg && inCart ? `<div class="badge inline">×${inCart}</div>` : ''}
-      ${!hasImg && out ? '<div class="soldtag">賣晒</div>' : ''}
+      ${!hasImg && out ? `<div class="soldtag">${T('soldOut')}</div>` : ''}
       <div class="nm">${esc(p.name)}</div>
       ${catOf(p) ? `<div class="catline"><span class="cattag">${esc(catOf(p))}</span></div>` : ''}
       <div class="row">
         <div class="price">${money(p.price)}</div>
-        ${left !== null ? `<div class="stock ${left<=2?'low':''}">剩 ${left}</div>` : ''}
+        ${left !== null ? `<div class="stock ${left<=2?'low':''}">${T('left')} ${left}</div>` : ''}
       </div>
     </div>
   </div>`;
@@ -1541,35 +1667,35 @@ function cashBlockHtml(total){
   let changeHtml = '';
   if(noChange){
     const extra = r2(cashGiven - total);
-    const tail = cashGiven <= 0 ? '客人唔使找' : (extra > 0 ? '收多 ' + money(extra) : (extra < 0 ? '仲欠 ' + money(Math.abs(extra)) : '啱啱好'));
-    changeHtml = `<div class="changerow noret ${extra < 0 ? 'short' : ''}"><div class="k">實收</div>
+    const tail = cashGiven <= 0 ? (lang==='en'?'No change':'客人唔使找') : (extra > 0 ? (lang==='en'?'Over by ':'收多 ') + money(extra) : (extra < 0 ? (lang==='en'?'Still short ':'仲欠 ') + money(Math.abs(extra)) : (lang==='en'?'Exact':'啱啱好')));
+    changeHtml = `<div class="changerow noret ${extra < 0 ? 'short' : ''}"><div class="k">${T('actual')}</div>
       <div class="v">${tail}</div></div>`;
   } else if(change === null){
-    changeHtml = `<div class="changerow"><div class="k">找續</div><div class="v" style="color:var(--muted);font-size:19px">輸入銀碼</div></div>`;
+    changeHtml = `<div class="changerow"><div class="k">${T('change')}</div><div class="v" style="color:var(--muted);font-size:19px">${lang==='en'?'Enter amount':'輸入銀碼'}</div></div>`;
   } else if(change < 0){
-    changeHtml = `<div class="changerow"><div class="k">仲欠</div><div class="v short">${money(Math.abs(change))}</div></div>`;
+    changeHtml = `<div class="changerow"><div class="k">${T('short')}</div><div class="v short">${money(Math.abs(change))}</div></div>`;
   } else {
-    changeHtml = `<div class="changerow"><div class="k">找續</div><div class="v">${money(change)}</div></div>`;
+    changeHtml = `<div class="changerow"><div class="k">${T('change')}</div><div class="v">${money(change)}</div></div>`;
   }
   // 快揀：剛好 / 下一個整數紙幣 / 500 / 1000
   const presets = [total, ...CASH_PRESETS.filter(v => v > total)];
   const uniq = [...new Set(presets.map(v => Math.round(v)))].slice(0, 5);
   const chips = uniq.map(v =>
-    `<button class="${cashGiven === v ? 'on' : ''}" onclick="setCash(${v})">${v === total ? '啱啱好' : money(v)}</button>`
+    `<button class="${cashGiven === v ? 'on' : ''}" onclick="setCash(${v})">${v === total ? (lang==='en'?'Exact':'啱啱好') : money(v)}</button>`
   ).join('');
   return `<div class="cashblock">
-    <div class="lbl">客人俾幾多（現金）</div>
+    <div class="lbl">${T('giveHowMuch')}</div>
     <div class="cashchips">${chips}</div>
     <input class="cashin" id="cashin" type="number" inputmode="decimal" min="0" step="1"
-      placeholder="或自己打銀碼" value="${cashGiven || ''}" oninput="onCashInput(this.value)">
+      placeholder="${lang==='en'?'Or type amount':'或自己打銀碼'}" value="${cashGiven || ''}" oninput="onCashInput(this.value)">
     <button class="bagbig ${bagOn ? 'on' : ''}" onclick="toggleBag()">
       <span class="tick">${bagOn ? '✓' : '○'}</span>
-      <span class="tx">膠袋費</span>
-      <span class="sub">${bagOn ? `已加 ${money(BAG_FEE)}` : `+${money(BAG_FEE)}`}</span>
+      <span class="tx">${T('bagFee')}</span>
+      <span class="sub">${bagOn ? (lang==='en'?`Added ${money(BAG_FEE)}`:`已加 ${money(BAG_FEE)}`) : `+${money(BAG_FEE)}`}</span>
     </button>
     <button class="noretbig ${noChange ? 'on' : ''}" onclick="toggleNoChange()">
       <span class="tick">${noChange ? '✓' : '○'}</span>
-      <span class="tx">唔使找續</span>
+      <span class="tx">${T('noChange')}</span>
     </button>
     ${changeHtml}
   </div>`;
@@ -1889,8 +2015,14 @@ function calcCart(){
 }
 
 // 85 → 八五折；90 → 九折；95 → 九五折
+function orderLabel(){ return lang === 'en' ? 'Order' : '全單'; }
 function zheLabel(v){
   const n = Math.round(Number(v) || 0);
+  if(lang === 'en'){
+    if(n >= 100) return 'Full price';
+    const off = Math.round((100 - n) * 10) / 10;
+    return off <= 0 ? 'Full price' : `${off}% off`;
+  }
   if(n >= 100) return '原價';
   const digits = ['零','一','二','三','四','五','六','七','八','九'];
   const s = String(n).padStart(2, '0');
@@ -1966,9 +2098,9 @@ function paintCart(doneSale){
         <div class="grab"></div>
         <div class="sheetbody"><div class="done">
           <div class="ic">✅</div>
-          <div class="t">已收款</div>
+          <div class="t">${lang==='en'?'Payment received':'已收款'}</div>
           <div class="amt">${money(doneSale.total)}</div>
-          <div class="doneqty">共 ${doneSale.lines.reduce((s,l)=>s+l.qty,0)} 件 · ${doneSale.lines.length} 款</div>
+          <div class="doneqty">${lang==='en'?`Total ${doneSale.lines.reduce((s,l)=>s+l.qty,0)} items · ${doneSale.lines.length} products`:`共 ${doneSale.lines.reduce((s,l)=>s+l.qty,0)} 件 · ${doneSale.lines.length} 款`}</div>
           <div class="doneitems">
             ${doneSale.lines.map(l => `
               <div class="dline">
@@ -1982,32 +2114,33 @@ function paintCart(doneSale){
           </div>
           ${doneSale.discount > 0 ? `
             <div class="donecalc">
-              <div class="crow"><div class="ck">原價合計</div><div class="cv">${money(doneSale.subtotal)}</div></div>
+              <div class="crow"><div class="ck">${lang==='en'?'Gross total':'原價合計'}</div><div class="cv">${money(doneSale.subtotal)}</div></div>
               ${(doneSale.promos && doneSale.promos.length) ? doneSale.promos.map(pr => `
                 <div class="crow promo"><div class="ck">· ${esc(promoDesc(pr))}</div>
                   <div class="cv">−${money(promoOff(pr))}</div></div>`).join('') : ''}
               ${doneSale.orderSaved > 0 ? `<div class="crow promo">
-                <div class="ck">· 全單 ${zheLabel(doneSale.orderZhe)}</div>
+                <div class="ck">· ${orderLabel()} ${zheLabel(doneSale.orderZhe)}</div>
                 <div class="cv">−${money(doneSale.orderSaved)}</div></div>` : ''}
-              <div class="crow tot"><div class="ck">實收</div><div class="cv">${money(doneSale.total)}</div></div>
+              <div class="crow tot"><div class="ck">${T('actual')}</div><div class="cv">${money(doneSale.total)}</div></div>
             </div>` : ''}
-          ${doneSale.bagFee ? `<div class="roundnote">膠袋費 +${money(doneSale.bagFee)}</div>` : ''}
+          ${doneSale.bagFee ? `<div class="roundnote">${lang==='en'?'Bag fee +':'膠袋費 +'}${money(doneSale.bagFee)}</div>` : ''}
           ${doneSale.roundAdj ? `
-            <div class="roundnote">${doneSale.roundMode === 'manual' ? '手動改實收'
-              : (doneSale.roundAdj > 0 ? '進多' : '抹咗') + ' ' + money(Math.abs(doneSale.roundAdj))}
+            <div class="roundnote">${doneSale.roundMode === 'manual'
+                            ? (lang==='en'?'Manual actual':'手動改實收')
+                            : (doneSale.roundAdj > 0 ? (lang==='en'?'Rounded up ':'進多') : (lang==='en'?'Rounded off ':'抹咗')) + ' ' + money(Math.abs(doneSale.roundAdj))}
               ${doneSale.roundMode !== 'manual' && doneSale.roundAdj ? `（${ROUND_MODES[doneSale.roundMode] || ''}${doneSale.roundUnit ? ' · $' + doneSale.roundUnit : ''}）` : ''}
             </div>` : ''}
-          ${doneSale.noChange ? `<div class="roundnote">唔使找續${doneSale.cashGiven ? `（收 ${money(doneSale.cashGiven)}）` : ''}</div>` : ''}
+          ${doneSale.noChange ? `<div class="roundnote">${lang==='en'?'No change needed':'唔使找續'}${doneSale.cashGiven ? (lang==='en'?` (got ${money(doneSale.cashGiven)})`:`（收 ${money(doneSale.cashGiven)}）`) : ''}</div>` : ''}
           ${doneSale.change !== null && doneSale.change !== undefined ? `
             <div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(95,103,34,.09);border:1px solid rgba(95,103,34,.2)">
               <div class="changerow" style="margin-top:0;padding-top:0;border-top:none">
-                <div class="k">收 ${money(doneSale.cashGiven)} · ${doneSale.change >= 0 ? '找' : '仲欠'}</div>
+                <div class="k">${lang==='en'?`Got ${money(doneSale.cashGiven)} · ${doneSale.change >= 0 ? 'change' : 'short'}`:`收 ${money(doneSale.cashGiven)} · ${doneSale.change >= 0 ? '找' : '仲欠'}`}</div>
                 <div class="v">${money(Math.abs(doneSale.change))}</div>
               </div>
             </div>` : ''}
         </div></div>
         <div class="rowbtns one">
-          <button class="btn-main" onclick="closeOverlay()">繼續開單</button>
+          <button class="btn-main" onclick="closeOverlay()">${lang==='en'?'Continue selling':'繼續開單'}</button>
         </div>
       </div>
     </div>`;
@@ -2061,7 +2194,7 @@ function paintCart(doneSale){
       ${promoRows.length ? `<div class="phead">貨品優惠</div>
         ${promoRows.map(r => `<div class="pr"><div class="k">· ${esc(r.k)}</div><div class="v">−${money(r.v)}</div></div>`).join('')}
         ${promoRows.length > 1 ? `<div class="pr psub"><div class="k">貨品優惠合計</div><div class="v">−${money(bundleSum)}</div></div>` : ''}` : ''}
-      ${calc.orderSaved > 0 ? `<div class="pr"><div class="k">全單 ${zheLabel(calc.orderZhe)}</div><div class="v">−${money(calc.orderSaved)}</div></div>` : ''}
+      ${calc.orderSaved > 0 ? `<div class="pr"><div class="k">${orderLabel()} ${zheLabel(calc.orderZhe)}</div><div class="v">−${money(calc.orderSaved)}</div></div>` : ''}
     </div>` : '';
 
   // 貨品總數量
@@ -2069,13 +2202,13 @@ function paintCart(doneSale){
   const qtyLine = `<div class="qtyline">共 ${totalQty} 件 · ${calc.lines.length} 款</div>`;
 
   const totalRow = `<div class="totalrow">
-      <div class="lb">${calc.hasPromo ? `總數 <span class="orig">${money(calc.subtotal)}</span>` : '總數'}</div>
+      <div class="lb">${calc.hasPromo ? `${T('total')} <span class="orig">${money(calc.subtotal)}</span>` : T('total')}</div>
       <div class="amt">${money(total)}</div>
     </div>
-    ${calc.hasPromo ? `<div class="savedline">慳咗 ${money(calc.saved)}</div>` : ''}
+    ${calc.hasPromo ? `<div class="savedline">${lang==='en'?'Saved':'慳咗'} ${money(calc.saved)}</div>` : ''}
     ${bag > 0 ? `<div class="bagline">+ 膠袋 ${money(bag)}</div>` : ''}
     ${isPay ? `<button class="payrow" onclick="editPayAmt()">
-      <span class="k">實收</span>
+      <span class="k">${T('actual')}</span>
       <span class="v">${money(payAmt)}</span>
       <span class="pen">✎</span>
     </button>
@@ -2086,12 +2219,12 @@ function paintCart(doneSale){
   ov.innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="grab"></div>
-      <h2>${isPay ? '收款' : '核對貨品'}</h2>
+      <h2>${isPay ? T('payTitle') : T('checkItems')}</h2>
       ${isPay ? '' : qtyLine}
       <div class="sheetbody">
         ${isPay
           ? `<div class="payqty">
-               <div class="pq-num">共 ${totalQty} 件</div>
+               <div class="pq-num">${lang==='en'?'Total':'共'} ${totalQty} ${lang==='en'?'items':'件'}</div>
                <div class="pq-sub">${calc.lines.length} 款貨品${calc.saved > 0 ? ` · 慳咗 ${money(calc.saved)}` : ''}</div>
              </div>`
           : `${promoBanner()}<div class="lines">${rows}</div>`}
@@ -2101,20 +2234,21 @@ function paintCart(doneSale){
         ${isPay ? '' : promoBox}
         ${totalRow}
         ${isPay ? `
-          <div style="margin-top:12px;font-size:13px;font-weight:700;color:var(--muted)">付款方式</div>
+          <div style="margin-top:12px;font-size:13px;font-weight:700;color:var(--muted)">${T('payMethod')}</div>
           <div class="chips" id="paychips">
             ${PAYS().map(m=>
               `<button class="chip ${m===curPay?'on':''}" data-pay="${m}" onclick="pickPay(this)">${m}</button>`).join('')}
           </div>
           ${curPay === '現金' ? cashBlockHtml(payAmt) : qrBlockHtml(curPay)}
+          ${lang === 'en' ? `<div class="enpaynote">${enPayLabel(curPay)}</div>` : ''}
         ` : ''}
       </div>
       <div class="rowbtns">
         ${isPay
-          ? `<button class="btn-ghost" onclick="cartStep='items';paintCart()">‹ 返回</button>
-             <button class="btn-main" onclick="checkout()">確認收款</button>`
-          : `<button class="btn-ghost" onclick="clearCart()">清空</button>
-             <button class="btn-main" onclick="cartStep='pay';paintCart()">確認</button>`}
+          ? `<button class="btn-ghost" onclick="cartStep='items';paintCart()">‹ ${T('back')}</button>
+             <button class="btn-main" onclick="checkout()">${T('confirmPay')}</button>`
+          : `<button class="btn-ghost" onclick="clearCart()">${lang==='en'?'Clear':'清空'}</button>
+             <button class="btn-main" onclick="cartStep='pay';paintCart()">${T('confirm')}</button>`}
       </div>
     </div>
   </div>`;
@@ -2127,7 +2261,7 @@ function promoBanner(){
   if(!c.hasPromo) return '';
   const bits = [];
   if(c.bundleSaved > 0) bits.push('貨品優惠');
-  if(c.orderSaved > 0) bits.push('全單' + zheLabel(c.orderZhe));
+  if(c.orderSaved > 0) bits.push(orderLabel() + ' ' + zheLabel(c.orderZhe));
   return `<div class="promobanner">🎉 ${bits.join(' + ')} · 慳 ${money(c.saved)}</div>`;
 }
 
@@ -2217,8 +2351,8 @@ function renderProd(){
     <div class="plist">
       ${ps.length ? ps.map(p => prodRow(p, false)).join('') :
         `<div class="center-empty" style="height:auto;padding:26px">
-           <div class="big">📦</div><div class="h">未有貨品</div>
-           <div>撳右下「新貨品」加入名稱、價錢、數量同相片</div>
+           <div class="big">📦</div><div class="h">${lang==='en'?'No products':'未有貨品'}</div>
+           <div>${lang==='en'?'Tap "New product" bottom-right to add name, price, quantity and photo':'撳右下「新貨品」加入名稱、價錢、數量同相片'}</div>
          </div>`}
       ${(ar.length && !delMode) ? `
         <button class="btn-ghost" style="margin-top:4px" onclick="toggleArchived()">已收起 (${ar.length}) ▾</button>
@@ -2229,18 +2363,18 @@ function renderProd(){
       <div class="delbar">
         <div class="dtop">
           <button class="dbtn" onclick="delPickAll()">
-            ${delPick.size === ps.length && ps.length ? '全部唔揀' : '全選'}
+            ${delPick.size === ps.length && ps.length ? (lang==='en'?'Deselect all':'全部唔揀') : (lang==='en'?'Select all':'全選')}
           </button>
-          <div class="dcnt">已揀 <b>${delPick.size}</b> 件</div>
+          <div class="dcnt">${lang==='en'?`Selected <b>${delPick.size}</b>`:`已揀 <b>${delPick.size}</b> 件`}</div>
         </div>
         <div class="drow">
-          <button class="btn-ghost" onclick="toggleDelMode()">取消</button>
+          <button class="btn-ghost" onclick="toggleDelMode()">${T('cancel')}</button>
           <button class="btn-del" ${delPick.size ? '' : 'disabled'} onclick="deletePicked()">
             刪除 ${delPick.size || ''} 件
           </button>
         </div>
       </div>` : `
-      <button class="fab" onclick="editProduct(null)">＋ 新貨品</button>`}`;
+      <button class="fab" onclick="editProduct(null)">＋ ${lang==='en'?'New product':'新貨品'}</button>`}`;
 }
 
 function prodRow(p, dim){
@@ -2306,22 +2440,22 @@ function paintQrSettings(){
   $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="grab"></div>
-      <h2>收款碼</h2>
+      <h2>${T('qrCodes')}</h2>
       <div class="sheetbody">
         <div style="font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:6px">
-          上載你嘅收款 QR code 截圖。開單揀到電子支付時，會自動彈出俾客人掃。
+          ${lang==='en'?'Upload your payment QR screenshots. When a customer picks e-payment, it pops up for them to scan.':'上載你嘅收款 QR code 截圖。開單揀到電子支付時，會自動彈出俾客人掃。'}
         </div>
         ${cards}
         <div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:14px;
           padding:10px;border-radius:10px;background:rgba(95,103,34,.06)">
-          <b>點攞 QR code？</b><br>
-          PayMe：PayMe app → 個人檔案 → 我的二維碼（截圖）<br>
-          轉數快 FPS：銀行 app → 轉數快／FPS → 我的二維碼<br>
-          支付寶：AlipayHK → 收款 → 儲存收款碼
+          <b>${lang==='en'?'How to get the QR?':'點攞 QR code？'}</b><br>
+          ${lang==='en'
+            ? 'PayMe: PayMe app → Profile → My QR (screenshot)<br>FPS: Bank app → FPS → My QR<br>AlipayHK: AlipayHK → Collect → Save QR'
+            : 'PayMe：PayMe app → 個人檔案 → 我的二維碼（截圖）<br>轉數快 FPS：銀行 app → 轉數快／FPS → 我的二維碼<br>支付寶：AlipayHK → 收款 → 儲存收款碼'}
         </div>
       </div>
       <div class="rowbtns">
-        <button class="btn-main" onclick="closeOverlay()">完成</button>
+        <button class="btn-main" onclick="closeOverlay()">${lang==='en'?'Done':'完成'}</button>
       </div>
     </div>
   </div>`;
@@ -2355,18 +2489,18 @@ function paintBackup(){
   $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="grab"></div>
-      <h2>資料備份</h2>
+      <h2>${T('backup')}</h2>
       <div style="font-size:14px;color:var(--muted);line-height:1.6">
-        貨品 ${S.products.length} 件 · 單據 ${S.sales.length} 張<br>
+        ${lang==='en'?`${S.products.length} products · ${S.sales.length} sales`:`貨品 ${S.products.length} 件 · 單據 ${S.sales.length} 張`}<br>
         相片 ${withImg} 張 · 已用 ${sizeTxt}（約 ${pct}%）
         ${pct >= 80 ? '<br><b style="color:var(--danger)">接近上限：下載備份，或刪走舊單／大相</b>' : ''}
       </div>
       <div style="font-size:13px;color:var(--muted);margin-top:10px;line-height:1.55">
-        資料只存喺呢部機嘅瀏覽器。換電話、清瀏覽器資料、或者想留底，就下載備份檔。
+        ${lang==='en'?'Data stays in this browser. Switching phone or clearing data? Download a backup.':'資料只存喺呢部機嘅瀏覽器。換電話、清瀏覽器資料、或者想留底，就下載備份檔。'}
       </div>
       <div class="rowbtns">
-        <button class="btn-ghost" onclick="document.getElementById('restorepick').click()">⬆ 還原</button>
-        <button class="btn-main" onclick="exportData()">⬇ 下載備份</button>
+        <button class="btn-ghost" onclick="document.getElementById('restorepick').click()">⬆ ${T('restore')}</button>
+        <button class="btn-main" onclick="exportData()">⬇ ${lang==='en'?'Download backup':'下載備份'}</button>
       </div>
     </div>
   </div>`;
@@ -2385,38 +2519,38 @@ function paintEditor(p){
   ov.innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
     <div class="sheet" onclick="event.stopPropagation()">
       <div class="grab"></div>
-      <h2>${p ? '改貨品' : '新貨品'}</h2>
+      <h2>${p ? (lang==='en'?'Edit product':'改貨品') : (lang==='en'?'New product':'新貨品')}</h2>
       <div class="pick" onclick="pickImage()" id="pickbox">
         ${editImage ? `<img src="${editImage}" alt="">` : `<div class="hint">📷 撳一下揀相片<br><span style="font-size:12px">（可揀相簿或即場影）</span></div>`}
       </div>
       <div style="display:flex;justify-content:flex-end;gap:6px">
         ${editImage ? `<button class="btn-ghost" style="flex:0 0 auto;padding:8px 14px;font-size:13.5px" onclick="dropImage()">移除相片</button>` : ''}
       </div>
-      <div class="field"><label>貨品名稱</label>
-        <input type="text" id="f-name" value="${p ? esc(p.name) : ''}" placeholder="例如：鈎織天使掛飾 10cm"></div>
-      <div class="field" id="catfield"><label>類別（唔填都得）</label>
+      <div class="field"><label>${lang==='en'?'Product name':'貨品名稱'}</label>
+        <input type="text" id="f-name" value="${p ? esc(p.name) : ''}" placeholder="${lang==='en'?'e.g. Crochet Angel 10cm':'例如：鈎織天使掛飾 10cm'}"></div>
+      <div class="field" id="catfield"><label>${lang==='en'?'Category (optional)':'類別（唔填都得）'}</label>
         <select id="f-cat" onchange="onPickCat(this)">
-          <option value="">（冇類別）</option>
+          <option value="">${lang==='en'?'(none)':'（冇類別）'}</option>
           ${allCats().map(c =>
             `<option value="${esc(c)}" ${p && p.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
           <option value="__new__">＋ 新類別…</option>
         </select></div>
       <div class="two">
-        <div class="field"><label>價錢 $</label>
+        <div class="field"><label>${lang==='en'?'Price $':'價錢 $'}</label>
           <input type="number" id="f-price" inputmode="decimal" min="0" step="1"
             value="${p ? p.price : ''}" placeholder="49"></div>
-        <div class="field"><label>數量</label>
+        <div class="field"><label>${lang==='en'?'Quantity':'數量'}</label>
           <input type="number" id="f-stock" inputmode="numeric" min="0" step="1"
             value="${p && p.stock != null ? p.stock : ''}" placeholder="10" ${p && p.stock == null ? 'disabled' : ''}></div>
       </div>
       <div class="cbrow">
         <input type="checkbox" id="f-unlimited" ${p && p.stock == null ? 'checked' : ''} onchange="toggleUnlimited(this)">
-        <label for="f-unlimited">不限數量（訂製／可再鈎）</label>
+        <label for="f-unlimited">${lang==='en'?'Unlimited (made to order)':'不限數量（訂製／可再鈎）'}</label>
       </div>
       <div class="warn hidden" id="f-err"></div>
       <div class="rowbtns">
-        <button class="btn-ghost" onclick="closeOverlay()">取消</button>
-        <button class="btn-main" onclick="saveProduct()">儲存</button>
+        <button class="btn-ghost" onclick="closeOverlay()">${T('cancel')}</button>
+        <button class="btn-main" onclick="saveProduct()">${T('save')}</button>
       </div>
     </div>
   </div>`;
@@ -2646,8 +2780,8 @@ function renderSum(){
   const isToday = summaryDate === todayKey();
 
   const payRows = s.byPayMethod.map(b => `<div class="r">
-      <div class="nm">${esc(b.method)}</div>
-      <div class="v" style="color:var(--muted);font-size:13px">${b.count} 單</div>
+      <div class="nm">${esc(lang==='en'?enPayLabel(b.method):b.method)}</div>
+      <div class="v" style="color:var(--muted);font-size:13px">${b.count} ${lang==='en'?(b.count===1?'order':'orders'):'單'}</div>
       <div class="v b">${money(b.revenue)}</div>
     </div>`).join('');
 
@@ -2673,8 +2807,8 @@ function renderSum(){
     return `<div class="sale">
       <div class="info">
         <div class="top"><span class="t">${timeOf(sl.time)}</span>
-          <span class="pay">${esc(sl.payMethod||'現金')}</span>
-          ${off > 0 ? `<span class="offtag">優惠 −${money(off)}</span>` : ''}</div>
+          <span class="pay">${esc(lang==='en'?enPayLabel(sl.payMethod):sl.payMethod||'現金')}</span>
+          ${off > 0 ? `<span class="offtag">${lang==='en'?'Disc −':'優惠 −'}${money(off)}</span>` : ''}</div>
         <div class="slines">
           ${sl.lines.map(l => {
             const g = l.gross != null ? l.gross : l.unitPrice * l.qty;
@@ -2687,7 +2821,7 @@ function renderSum(){
         </div>
         ${(off > 0) ? `<div class="spromo">
           ${(sl.promos && sl.promos.length) ? sl.promos.map(pr => `<div>· ${esc(promoDesc(pr))}${promoOff(pr) > 0 ? `　−${money(promoOff(pr))}` : ''}</div>`).join('') : ''}
-          ${sl.orderZhe && sl.orderZhe < 100 ? `<div>· 全單 ${zheLabel(sl.orderZhe)}　−${money(sl.orderSaved || 0)}</div>` : ''}
+          ${sl.orderZhe && sl.orderZhe < 100 ? `<div>· ${orderLabel()} ${zheLabel(sl.orderZhe)}　−${money(sl.orderSaved || 0)}</div>` : ''}
         </div>` : ''}
         ${sl.bagFee ? `<div style="font-size:12px;color:var(--clay);margin-top:3px;font-weight:700">膠袋費 +${money(sl.bagFee)}</div>` : ''}
         ${sl.roundAdj ? `<div style="font-size:12px;color:var(--clay);margin-top:3px;font-weight:700">${sl.roundMode==='manual'?'手動改實收':'抹毫子'} ${sl.roundAdj>0?'+':'−'}${money(Math.abs(sl.roundAdj))}</div>` : ''}
@@ -2703,55 +2837,55 @@ function renderSum(){
     <div class="datebar">
       <button onclick="shiftDate(-1)">‹</button>
       <div class="mid"><div class="d">${prettyDate(summaryDate)}</div>
-        <div class="k">${isToday ? '今日' : summaryDate}</div></div>
+        <div class="k">${isToday ? T('today') : summaryDate}</div></div>
       <button onclick="shiftDate(1)" ${isToday ? 'disabled' : ''}>›</button>
     </div>
-    ${isToday ? '' : `<button class="backtoday" onclick="backToday()">返今日</button>`}
+    ${isToday ? '' : `<button class="backtoday" onclick="backToday()">${T('backToday')}</button>`}
 
     <div class="csvbox">
-      <div class="cshd">CSV 總結<span class="rng">${csvRangeN > 1 ? `最近 ${csvRangeN} 日` : '當日'}</span></div>
+      <div class="cshd">${T('csvTitle')}<span class="rng">${csvRangeN > 1 ? (lang==='en'?`Last ${csvRangeN}d`:`最近 ${csvRangeN} 日`) : (lang==='en'?'This day':'當日')}</span></div>
       <div class="csvrow">
-        <button class="csvbtn" onclick="csvDownload()">⬇ 下載 .csv</button>
-        <button class="csvbtn" onclick="csvCopy()">⧉ 複製</button>
+        <button class="csvbtn" onclick="csvDownload()">⬇ ${lang==='en'?'.csv':'下載 .csv'}</button>
+        <button class="csvbtn" onclick="csvCopy()">⧉ ${T('copy')}</button>
       </div>
       <div class="csvrange">
-        <button class="${csvRangeN===1?'on':''}" onclick="csvN(1)">當日</button>
-        <button class="${csvRangeN===3?'on':''}" onclick="csvN(3)">3 日</button>
-        <button class="${csvRangeN===7?'on':''}" onclick="csvN(7)">7 日</button>
-        <button class="${csvRangeN===14?'on':''}" onclick="csvN(14)">14 日</button>
-        <button class="${csvRangeN===30?'on':''}" onclick="csvN(30)">30 日</button>
+        <button class="${csvRangeN===1?'on':''}" onclick="csvN(1)">${lang==='en'?'Today':'當日'}</button>
+        <button class="${csvRangeN===3?'on':''}" onclick="csvN(3)">${lang==='en'?'3d':'3 日'}</button>
+        <button class="${csvRangeN===7?'on':''}" onclick="csvN(7)">${lang==='en'?'7d':'7 日'}</button>
+        <button class="${csvRangeN===14?'on':''}" onclick="csvN(14)">${lang==='en'?'14d':'14 日'}</button>
+        <button class="${csvRangeN===30?'on':''}" onclick="csvN(30)">${lang==='en'?'30d':'30 日'}</button>
       </div>
-      <div class="csvhint">A 貨品明細（一列一貨品）＋ B 單據（一單一行）＋ C 每日總覽</div>
+      <div class="csvhint">${lang==='en'?`${T('csvA')} · ${T('csvB')} · ${T('csvC')}`:`A 貨品明細（一列一貨品）＋ B 單據（一單一行）＋ C 每日總覽`}</div>
     </div>
 
     <div class="bigcard">
-      <div class="lb">總收入</div>
+      <div class="lb">${T('revenue')}</div>
       <div class="amt">${money(s.revenue)}</div>
       <div class="hr"></div>
       <div class="stats">
-        <div><div class="v">${s.orderCount}</div><div class="k">單數</div></div>
-        <div><div class="v">${s.itemCount}</div><div class="k">件數</div></div>
-        <div><div class="v">${money(Math.round(s.avgOrder))}</div><div class="k">平均單</div></div>
+        <div><div class="v">${s.orderCount}</div><div class="k">${T('orders')}</div></div>
+        <div><div class="v">${s.itemCount}</div><div class="k">${T('itemsCount')}</div></div>
+        <div><div class="v">${money(Math.round(s.avgOrder))}</div><div class="k">${T('avgOrder')}</div></div>
       </div>
     </div>
 
-    ${s.discount > 0 ? `<div class="sec"><h3>優惠</h3>
-      <div class="r"><div class="nm">原價總數</div><div class="v" style="color:var(--muted)">${money(s.gross)}</div></div>
-      <div class="r"><div class="nm">優惠減咗</div><div class="v b" style="color:var(--danger)">−${money(s.discount)}</div></div>
-      <div class="r"><div class="nm">實收</div><div class="v b">${money(s.revenue)}</div></div>
-      ${s.bagFee ? `<div class="r"><div class="nm">膠袋費</div><div class="v" style="color:var(--clay)">+${money(s.bagFee)}</div></div>` : ''}
-      ${s.roundAdj ? `<div class="r"><div class="nm">抹毫子</div><div class="v" style="color:${s.roundAdj>0?'var(--green)':'var(--danger)'}">${s.roundAdj>0?'+':'−'}${money(Math.abs(s.roundAdj))}</div></div>` : ''}
+    ${s.discount > 0 ? `<div class="sec"><h3>${T('discount')}</h3>
+      <div class="r"><div class="nm">${T('grossTotal')}</div><div class="v" style="color:var(--muted)">${money(s.gross)}</div></div>
+      <div class="r"><div class="nm">${T('discountOff')}</div><div class="v b" style="color:var(--danger)">−${money(s.discount)}</div></div>
+      <div class="r"><div class="nm">${T('actual')}</div><div class="v b">${money(s.revenue)}</div></div>
+      ${s.bagFee ? `<div class="r"><div class="nm">${T('bagFee')}</div><div class="v" style="color:var(--clay)">+${money(s.bagFee)}</div></div>` : ''}
+      ${s.roundAdj ? `<div class="r"><div class="nm">${lang==='en'?'Rounding':'抹毫子'}</div><div class="v" style="color:${s.roundAdj>0?'var(--green)':'var(--danger)'}">${s.roundAdj>0?'+':'−'}${money(Math.abs(s.roundAdj))}</div></div>` : ''}
     </div>` : ''}
 
-    ${s.byPayMethod.length ? `<div class="sec"><h3>付款方式</h3>${payRows}</div>` : ''}
+    ${s.byPayMethod.length ? `<div class="sec"><h3>${T('payMethod')}</h3>${payRows}</div>` : ''}
 
-    <div class="sec"><h3>貨品銷量${s.byProduct.length ? '（按件數）' : ''}</h3>
-      ${s.byProduct.length ? prodRows : '<div class="empty">呢日未有單</div>'}</div>
+    <div class="sec"><h3>${T('salesQty')}${s.byProduct.length ? (lang==='en'?' (by qty)':'（按件數）') : ''}</h3>
+      ${s.byProduct.length ? prodRows : `<div class="empty">${T('noSales')}</div>`}</div>
 
-    ${stockRows ? `<div class="sec"><h3>收檔剩貨</h3>${stockRows}</div>` : ''}
+    ${stockRows ? `<div class="sec"><h3>${T('stockLeft')}</h3>${stockRows}</div>` : ''}
 
-    <div class="sec"><h3>單據（${s.sales.length}）</h3>
-      ${s.sales.length ? saleRows : '<div class="empty">冇紀錄。去「開單」分頁開始。</div>'}</div>
+    <div class="sec"><h3>${T('sales')}${lang==='en'?` (${s.sales.length})`:`（${s.sales.length}）`}</h3>
+      ${s.sales.length ? saleRows : `<div class="empty">${lang==='en'?'No records. Start in Sell tab.':'冇紀錄。去「開單」分頁開始。'}</div>`}</div>
     <div style="height:8px"></div>`;
 }
 
@@ -2793,6 +2927,10 @@ function csvBuild(dsets){
   if(B.length > 1) parts.push('# B · 單據（一單一行）\n' + B.join('\r\n'));
   if(C.length > 1) parts.push('# C · 每日總覽\n' + C.join('\r\n'));
   return parts.join('\r\n\r\n');
+}
+
+function enPayLabel(m){
+  return { '現金':'Cash', 'PayMe':'PayMe', '轉數快':'FPS', '支付寶':'AlipayHK', '其他':'Other' }[m] || m;
 }
 
 function csvDaysText(){
@@ -2904,8 +3042,8 @@ async function csvCopy(){
     overlayOpen = true;
     $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
       <div class="sheet" onclick="event.stopPropagation()">
-        <div class="grab"></div><h2>CSV 總結</h2>
-        <div class="hint" style="margin-bottom:8px">長按全選複製，貼去 Excel／Sheets</div>
+        <div class="grab"></div><h2>${T('csvTitle')}</h2>
+        <div class="hint" style="margin-bottom:8px">${lang==='en'?'Long-press to select all, paste into Excel/Sheets':'長按全選複製，貼去 Excel／Sheets'}</div>
         <textarea readonly style="width:100%;height:44vh;border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:12px;line-height:1.45;font-family:ui-monospace,monospace">${esc(csvRangeText())}</textarea>
         <div class="rowbtns"><button class="btn-main" style="flex:1;justify-content:center" onclick="closeOverlay()">關閉</button></div>
       </div></div>`;
@@ -2916,37 +3054,39 @@ async function csvCopy(){
 function reportText(){
   const s = summaryFor(summaryDate);
   const L = [];
-  L.push(`【${S.stallName}】埋數 ${prettyDate(summaryDate)}`);
-  L.push(`總收入：${money(s.revenue)}`);
-  L.push(`單數：${s.orderCount}　件數：${s.itemCount}　平均單：${money(s.avgOrder)}`);
+  const E = lang === 'en';
+  L.push(`${E?`[${S.stallName}] Summary `:`【${S.stallName}】埋數 `}${prettyDate(summaryDate)}`);
+  L.push(`${E?'Revenue: ':`總收入：`}${money(s.revenue)}`);
+  L.push(`${E?`Orders: ${s.orderCount}  Items: ${s.itemCount}  Avg: `:`單數：${s.orderCount}　件數：${s.itemCount}　平均單：`}${money(s.avgOrder)}`);
   if(s.discount > 0){
-    L.push(`原價：${money(s.gross)}　優惠減：−${money(s.discount)}`);
+    L.push(`${E?`Gross: ${money(s.gross)}  Discount off: −`:`原價：${money(s.gross)}　優惠減：−`}${money(s.discount)}`);
   }
   if(s.bagFee){
-    L.push(`膠袋費：+${money(s.bagFee)}`);
+    L.push(`${E?`Bag fee: +`:`膠袋費：+`}${money(s.bagFee)}`);
   }
   if(s.roundAdj){
-    L.push(`抹毫子：${s.roundAdj>0?'+':'−'}${money(Math.abs(s.roundAdj))}（實收 ${money(s.revenue)}）`);
+    L.push(`${E?`Rounding: `:`抹毫子：`}${s.roundAdj>0?'+':'−'}${money(Math.abs(s.roundAdj))}${E?` (actual ${money(s.revenue)})`:`（實收 ${money(s.revenue)}）`}`);
   }
   if(s.byPayMethod.length){
-    L.push('', '付款方式：');
-    s.byPayMethod.forEach(b => L.push(`· ${b.method}：${money(b.revenue)}（${b.count} 單）`));
+    L.push('', E?'Payment methods:':'付款方式：');
+    s.byPayMethod.forEach(b => L.push(`· ${E?enPayLabel(b.method):b.method}：${money(b.revenue)}（${E?b.count+' orders':b.count+' 單'}）`));
   }
   if(s.byProduct.length){
-    L.push('', '銷量：');
+    L.push('', E?'Sales:':'銷量：');
     s.byProduct.forEach(p => L.push(`· ${p.name}${p.cat ? `（${p.cat}）` : ''} ×${p.qty} = ${money(p.revenue)}`));
   }
   if(s.sales.length){
-    L.push('', '單據：');
+    L.push('', E?'Sales:':'單據：');
     s.sales.slice().sort((a,b)=>a.time-b.time).forEach(sl => {
       const lineGross = sl.lines.reduce((a,l) => a + l.unitPrice*l.qty, 0);
       const tot = (sl.total != null) ? sl.total : lineGross;
       const off = (sl.discount != null) ? sl.discount : Math.max(0, lineGross - tot);
+      const pay = E ? enPayLabel(sl.payMethod) : (sl.payMethod || '現金');
       const chg = sl.noChange
-        ? `（唔使找續${sl.cashGiven ? ` 收 ${money(sl.cashGiven)}` : ''}）`
-        : (sl.change != null ? `（收 ${money(sl.cashGiven)} 找 ${money(sl.change)}）` : '');
-      const offTxt = off > 0 ? `（原價 ${money(lineGross)} 優惠 −${money(off)}）` : '';
-      L.push(`${timeOf(sl.time)} ${money(tot)} ${sl.payMethod||'現金'}${chg}${offTxt}`);
+        ? `${E?` (no change${sl.cashGiven ? ` got ${money(sl.cashGiven)}` : ''})`:`（唔使找續${sl.cashGiven ? ` 收 ${money(sl.cashGiven)}` : ''}）`}`
+        : (sl.change != null ? `${E?` (got ${money(sl.cashGiven)} change ${money(sl.change)})`:`（收 ${money(sl.cashGiven)} 找 ${money(sl.change)}）`}` : '');
+      const offTxt = off > 0 ? `${E?` (gross ${money(lineGross)} disc −${money(off)})`:`（原價 ${money(lineGross)} 優惠 −${money(off)}）`}` : '';
+      L.push(`${timeOf(sl.time)} ${money(tot)} ${pay}${chg}${offTxt}`);
       sl.lines.forEach(l => {
         const g = l.gross != null ? l.gross : l.unitPrice * l.qty;
         const cc = l.cat || catOf(getProduct(l.productId)) || '';
@@ -2954,6 +3094,7 @@ function reportText(){
       });
       if(off > 0){
         L.push(`   優惠：`);
+        L.push(E ? '  Discounts:' : '   優惠：');
         if(sl.promos && sl.promos.length){
           sl.promos.forEach(pr => {
             const o = promoOff(pr);
@@ -2973,7 +3114,7 @@ async function shareReport(){
   const text = reportText();
   if(navigator.share){
     try{
-      await navigator.share({ title: `埋數 ${summaryDate}`, text });
+      await navigator.share({ title: `${lang==='en'?`Summary ${summaryDate}`:`埋數 ${summaryDate}`}`, text });
       return;
     }catch(e){ /* 用戶取消，落 fallback */ }
   }
@@ -2984,7 +3125,7 @@ async function shareReport(){
     overlayOpen = true;
     $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
       <div class="sheet" onclick="event.stopPropagation()">
-        <div class="grab"></div><h2>埋數報告</h2>
+        <div class="grab"></div><h2>${lang==='en'?'Summary report':'埋數報告'}</h2>
         <textarea style="width:100%;height:44vh;border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:13px;line-height:1.5">${esc(text)}</textarea>
         <div class="rowbtns"><button class="btn-main" style="flex:1;justify-content:center" onclick="closeOverlay()">關閉</button></div>
       </div></div>`;
@@ -3054,6 +3195,7 @@ $('#restorepick').addEventListener('change', e => {
 
 /* ---------- 開機 ---------- */
 load();
+lang = S.lang || 'zh';
 tab = tabFromHash() || tab;
 render();
 window.addEventListener('hashchange', () => {

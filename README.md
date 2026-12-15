@@ -88,6 +88,23 @@
 
 有相嘅貨品照舊顯示相片。
 
+## 語言（En / 中文）
+
+**設定 → 語言** 切換，成個 app 即刻轉。
+
+| | |
+|---|---|
+| 分頁 | 開單/產品/埋數/設定 → Sell/Products/Summary/Settings |
+| 收款 | 核對貨品/收款/確認收款/實收/找續/啱啱好 → Check items/Payment/Confirm/Actual/Change/Exact |
+| 抹毫子 | 4 種模式 ＋ 4 種單位全部英文 |
+| 埋數 | Revenue/Orders/Items/Avg order/Discount… 全英文 |
+| CSV 標題 | A/B/C 三 section 標題亦變英文 |
+| 報告 | reportText() 全英文 |
+| 日期 | 12月15日 → Dec 15, 2026 Tuesday |
+| 折數 | 九折 → 10% off |
+| 付款方式 | 轉數快 → FPS、支付寶 → AlipayHK |
+| 存檔 | `S.lang` 入 localStorage，重開保留 |
+
 ## CSV 總結（埋數頁）
 
 - **A 貨品明細**（一列一貨品）：日期、檔口、時間、貨品、類別、單價、數量、原價、優惠分攤、實收
