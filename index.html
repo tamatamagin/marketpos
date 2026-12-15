@@ -835,7 +835,7 @@ function remaining(p){
 }
 function summaryFor(key){
   const day = S.sales.filter(s => dkey(s.time) === key);
-  let revenue = 0, items = 0, discount = 0, gross = 0, roundAdj = 0, bagFee = 0;
+  let revenue = 0, items = 0, discount = 0, gross = 0, roundAdj = 0, bagFee = 0, noChangeCount = 0;
   const perP = new Map(), perPay = new Map();
   for(const s of day){
     // 實收 = 單上嘅 total（已扣優惠）；舊單冇 total 就退回原價計
@@ -846,6 +846,7 @@ function summaryFor(key){
     roundAdj += Number(s.roundAdj) || 0;
     bagFee += Number(s.bagFee) || 0;
     discount += (s.discount != null) ? s.discount : Math.max(0, lineGross - tot);
+    if(s.noChange) noChangeCount += 1;
     for(const l of s.lines){
       items += l.qty;
       const net = (l.net != null) ? l.net : l.unitPrice * l.qty;
@@ -861,7 +862,7 @@ function summaryFor(key){
     perPay.set(pay, b);
   }
   return {
-    key, revenue, gross, discount, roundAdj: r2(roundAdj), bagFee: r2(bagFee), orderCount: day.length, itemCount: items,
+    key, revenue, gross, discount, noChangeCount, roundAdj: r2(roundAdj), bagFee: r2(bagFee), orderCount: day.length, itemCount: items,
     avgOrder: day.length ? revenue / day.length : 0,
     byProduct: [...perP.values()].sort((a,b) => b.qty - a.qty || b.revenue - a.revenue),
     byPayMethod: [...perPay.values()].sort((a,b) => b.revenue - a.revenue),
@@ -3059,11 +3060,11 @@ function csvN(n){
 }
 
 const CSV_HD_EN_A = ['Date','Stall','Time','Item','Category','Unit price','Qty','Gross','Discount share','Actual'];
-const CSV_HD_EN_B = ['Date','Stall','Sale no','Time','Items','Gross','Discount','Bag fee','Rounding','Due','Actual','Items detail'];
-const CSV_HD_EN_C = ['Date','Stall','Orders','Items','Gross','Discount','Bag fee','Rounding','Actual','Avg order'];
+const CSV_HD_EN_B = ['Date','Stall','Sale no','Time','Items','Gross','Discount','Bag fee','Rounding','No change','Got','Change','Due','Actual','Items detail'];
+const CSV_HD_EN_C = ['Date','Stall','Orders','Items','Gross','Discount','Bag fee','Rounding','No change','Actual','Avg order'];
 const CSV_HD_ZH_A = ['日期','檔口','時間','貨品','類別','單價','數量','原價','優惠分攤','實收'];
-const CSV_HD_ZH_B = ['日期','檔口','單號','時間','件數','原價','優惠','膠袋費','抹毫子','應收','實收','貨品明細'];
-const CSV_HD_ZH_C = ['日期','檔口','單數','件數','原價','優惠','膠袋費','抹毫子','實收','平均單'];
+const CSV_HD_ZH_B = ['日期','檔口','單號','時間','件數','原價','優惠','膠袋費','抹毫子','唔使找續','客人俾','找續','應收','實收','貨品明細'];
+const CSV_HD_ZH_C = ['日期','檔口','單數','件數','原價','優惠','膠袋費','抹毫子','唔使找續','實收','平均單'];
 // CSV 日期：英文 YYYY-MM-DD（Excel 唔會拆），中文 12月15日
 const csvDate = ts => {
   const k = dkey(ts);
@@ -3115,6 +3116,9 @@ function csvSales(sales){
       String(i + 1).padStart(3, '0'), timeOf(sl.time),
       sl.lines.reduce((a,l) => a + l.qty, 0),
       csvNf(lineGross), csvNf(off), csvNf(sl.bagFee), csvNf(sl.roundAdj),
+      sl.noChange ? 'Y' : '',
+      sl.cashGiven != null ? csvNf(sl.cashGiven) : '',
+      sl.change != null ? csvNf(sl.change) : '',
       csvNf(sl.calcTotal != null ? sl.calcTotal : r2(lineGross - off)),
       csvNf(tot), det]));
   });
@@ -3125,9 +3129,11 @@ function csvSales(sales){
 function csvSummary(dsets){
   const rows = [csvRow(csvHd('C'))];
   dsets.forEach(({ key, s }) => {
-    rows.push(csvRow([prettyDate(key).split(' ')[0], S.stallName,
+    rows.push(csvRow([csvDate(key), S.stallName,
       s.orderCount, s.itemCount, csvNf(s.gross), csvNf(s.discount),
-      csvNf(s.bagFee), csvNf(s.roundAdj), csvNf(s.revenue), csvNf(s.avgOrder)]));
+      csvNf(s.bagFee), csvNf(s.roundAdj),
+      s.noChangeCount || 0,
+      csvNf(s.revenue), csvNf(s.avgOrder)]));
   });
   return rows;
 }
