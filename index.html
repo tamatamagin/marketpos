@@ -128,6 +128,17 @@
     background:linear-gradient(90deg,rgba(243,237,225,0),var(--cream))}
   .catfade.hide{display:none}
   .enpaynote{display:none}
+  /* ---------- Stock 動作 ---------- */
+  .stocktabs{display:flex;gap:8px;margin:6px 0 12px}
+  .stab{flex:1;padding:12px 8px;border-radius:12px;border:1.5px solid var(--line);
+    background:#fff;font:inherit;font-size:14.5px;font-weight:800;color:var(--ink)}
+  .stab.on{background:var(--olive);border-color:var(--olive);color:#fff}
+  .stlog{margin:2px 0 4px}
+  .stlogrow{display:flex;flex-direction:column;gap:2px;padding:9px 2px;border-bottom:1px dashed var(--line)}
+  .stlogrow .k{font-size:15px;font-weight:800;color:var(--ink)}
+  .stlogrow.out .k{color:var(--danger)}
+  .stlogrow.in .k{color:var(--green)}
+  .stlogrow .d{font-size:12px;font-weight:700;color:var(--muted)}
   /* ---------- 語言按鈕 ---------- */
   .langrow{display:flex;gap:8px;margin:9px 0 4px}
   .langbtn{flex:1;padding:13px 10px;border-radius:12px;border:1.5px solid var(--line);
@@ -740,7 +751,7 @@ const BLANK = () => ({ products: [], sales: [], stallName: '我的檔口', qrCod
   enabledPays: ALL_PAYS.slice(), pendingCats: [],
   promo: { orderZhe: 100, bundles: [] },
   round: { cash: { mode: 'off', unit: 1 }, epay: { mode: 'off', unit: 1 } },
-  quickCats: [], lang: 'zh' });
+  quickCats: [], lang: 'zh', stockLog: [] });
 let S = BLANK();
 
 function load(){
@@ -769,6 +780,7 @@ function load(){
         })(),
         quickCats: Array.isArray(o.quickCats) ? o.quickCats.map(String).filter(Boolean) : [],
         lang: (o.lang === 'en' || o.lang === 'zh') ? o.lang : 'zh',
+        stockLog: Array.isArray(o.stockLog) ? o.stockLog.filter(x => x && x.productId && Number.isFinite(Number(x.qty))) : [],
         promo: (() => {
           const pr = (o.promo && typeof o.promo === 'object') ? o.promo : {};
           let zhe = Number(pr.orderZhe);
@@ -829,9 +841,41 @@ function soldQty(pid, since=0){
   }
   return n;
 }
+/* ---------- Stock 動作（入貨／盤點／減） ----------
+   stockLog 每筆：{ id, productId, type:'in'|'count'|'out', qty, time, note, expect, diff }
+   - in    ：入貨（qty > 0），錨點唔變，只加
+   - count ：盤點（qty = 實際數），系統計 expect/diff，做新錨點
+   - out   ：減／損壞（qty > 0 = 減幾多）
+   剩 = 錨點（最後 count 或 p.stock）
+      + Σ in（錨點之後） − Σ out（錨點之後） − Σ 賣（錨點之後）
+*/
+function stockLogOf(productId){
+  return (Array.isArray(S.stockLog) ? S.stockLog : [])
+    .filter(l => l.productId === productId)
+    .sort((a,b) => (b.time || 0) - (a.time || 0));
+}
+
+// 錨點：最後一筆 count（有嘅話）→ 或者舊式 stockResetAt → 或者開檔 0
+function stockAnchor(p){
+  const logs = stockLogOf(p.id).filter(l => l.type === 'count');
+  const lastCount = logs[0];   // 已照時間倒序
+  if(lastCount) return { qty: Number(lastCount.qty) || 0, time: Number(lastCount.time) || 0, from:'count' };
+  if(p.stockResetAt) return { qty: Number(p.stock) || 0, time: Number(p.stockResetAt) || 0, from:'reset' };
+  return { qty: Number(p.stock) || 0, time: 0, from:'open' };
+}
+
 function remaining(p){
   if(p.stock == null) return null;
-  return Math.max(0, p.stock - soldQty(p.id, p.stockResetAt || 0));
+  const a = stockAnchor(p);
+  const after = (Array.isArray(S.stockLog) ? S.stockLog : [])
+    .filter(l => l.productId === p.id && l.time && l.time > a.time);
+  let ins = 0, outs = 0;
+  for(const l of after){
+    if(l.type === 'in') ins += Math.max(0, Number(l.qty) || 0);
+    else if(l.type === 'out') outs += Math.abs(Number(l.qty) || 0);
+  }
+  const sold = soldQty(p.id, a.time);
+  return Math.max(0, a.qty + ins - outs - sold);
 }
 // 唔使找續單「多收」＝客人俾嘅 − 應收（新單用 noChangePaid，舊單退回 cashGiven）
 function noChangeExtraOf(s, tot){
@@ -2478,7 +2522,7 @@ function renderProd(){
 function prodRow(p, dim){
   const left = remaining(p);
   const stockTxt = p.stock == null ? (lang==='en'?'Unlimited':'不限數量')
-    : (left !== null ? `${lang==='en'?'Left':'剩'} ${left} / ${p.stock}` : `${lang==='en'?'Qty':'數量'} ${p.stock}`);
+    : (left !== null ? `${lang==='en'?'Left':'剩'} ${left}` : `${lang==='en'?'Qty':'數量'} ${p.stock}`);
   const low = left !== null && left <= 2;
   if(delMode){
     const on = delPick.has(p.id);
@@ -2502,7 +2546,8 @@ function prodRow(p, dim){
     <div class="acts">
       ${dim
         ? `<button onclick="restoreProduct('${p.id}')" title="${lang==='en'?'Restore':'放回'}">↩</button>`
-        : (p.stock != null ? `<button onclick="resetStock('${p.id}')" title="${lang==='en'?'Reset stock':'重設剩貨'}">🔄</button>` : '')}
+        : (p.stock != null ? `<button onclick="openStockAction('${p.id}')" title="${lang==='en'?'Stock action':'改剩量'}">🔄</button>` : '')
+          + `<button onclick="openStockLog('${p.id}')" title="${lang==='en'?'Stock history':'Stock 紀錄'}">≡</button>`}
       ${dim ? '' : `<button onclick="archiveProduct('${p.id}')" title="${lang==='en'?'Archive':'收起'}">📦</button>`}
       <button onclick="deleteProduct('${p.id}')" title="${T('delete')}">🗑</button>
     </div>
@@ -2817,13 +2862,134 @@ function saveProduct(){
 }
 function showErr(m){ const e = $('#f-err'); e.textContent = m; e.classList.remove('hidden'); }
 
-function resetStock(id){
+// Stock 紀錄抽屜（按時間倒序）
+function openStockLog(id){
   const p = getProduct(id);
   if(!p) return;
-  if(!confirm(lang==='en'?`Reset "${nameOf(p)}" stock back to ${p.stock}?\n(Only affects remaining count, sales stay)`:`「${nameOf(p)}」重設剩貨為 ${p.stock}？\n（只影響剩貨計法，唔會刪單）`)) return;
-  p.stockResetAt = Date.now();
-  save(); render(); toast(lang==='en'?'Stock reset':'已重設剩貨');
+  const logs = stockLogOf(id);
+  const typeLab = t => lang==='en'
+    ? ({in:'＋ Add', count:'⚖ Count', out:'－ Remove'})[t] || t
+    : ({in:'＋ 入貨', count:'⚖ 盤點', out:'－ 減'})[t] || t;
+  const rows = logs.length ? logs.map(l => {
+    const d = prettyDate(dkey(l.time)).split(' ')[0] + ' ' + timeOf(l.time);
+    const q = `${l.qty}${lang==='en'?' pcs':' 件'}`;
+    const extra = l.type === 'count' && l.expect != null
+      ? ` · ${lang==='en'?`expect ${l.expect}, diff `:`應有 ${l.expect}，差 `}${l.diff > 0 ? '+' : ''}${l.diff}`
+      : '';
+    return `<div class="stlogrow ${l.type}">
+      <div class="k">${esc(typeLab(l.type))} ${q}${extra}</div>
+      <div class="d">${d}${l.note ? ' · ' + esc(l.note) : ''}</div>
+    </div>`;
+  }).join('') : `<div class="hint">${lang==='en'?'No stock records yet.':'未有 stock 紀錄。'}</div>`;
+  overlayOpen = true;
+  $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="grab"></div>
+      <h2>${esc(nameOf(p))} · ${lang==='en'?'Stock history':'Stock 紀錄'}</h2>
+      <div class="sheetbody">
+        <div class="stlog">${rows}</div>
+        <div class="hint" style="margin-top:8px">${lang==='en'?'Now':'而家'} ${remaining(p) == null ? (lang==='en'?'Unlimited':'不限數量') : remaining(p)}</div>
+      </div>
+      <div class="rowbtns">
+        <button class="btn-main" style="flex:1;justify-content:center" onclick="closeOverlay()">${lang==='en'?'Close':'關閉'}</button>
+      </div>
+    </div>
+  </div>`;
 }
+
+// 寫一筆 stockLog；type: 'in' | 'count' | 'out'
+function pushStockLog(productId, type, qty, note){
+  const now = Date.now();
+  const entry = { id: uuid(), productId, type, qty: Math.abs(Number(qty) || 0), time: now, note: (note || '').trim() };
+  if(type === 'count'){
+    // 系統計「應有幾多」（錨點 ＋ 入 − 賣）→ expect；diff = 實際 − 應有
+    const p = getProduct(productId);
+    if(p){
+      const a = stockAnchor(p);
+      const logs = (S.stockLog || []).filter(l => l.productId === productId && l.time && l.time > a.time);
+      let ins = 0, outs = 0;
+      for(const l of logs){
+        if(l.type === 'in') ins += Math.max(0, Number(l.qty)||0);
+        else if(l.type === 'out') outs += Math.abs(Number(l.qty)||0);
+      }
+      const sold = soldQty(productId, a.time);
+      const expect = Math.max(0, a.qty + ins - outs - sold);
+      entry.expect = expect;
+      entry.diff = entry.qty - expect;
+    }
+  }
+  S.stockLog = Array.isArray(S.stockLog) ? S.stockLog : [];
+  S.stockLog.push(entry);
+  return entry;
+}
+// 撳「改剩量」大掣 → 彈 sheet（入貨／盤點／減）
+function openStockAction(id){
+  const p = getProduct(id);
+  if(!p) return;
+  stockTargetId = id;
+  overlayOpen = true;
+  $('#overlay').innerHTML = `<div class="scrim" onclick="closeOverlay(event)">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="grab"></div>
+      <h2>${lang==='en'?'Stock action':'改剩量'}</h2>
+      <div class="hint" style="margin-bottom:6px">${esc(nameOf(p))} · ${lang==='en'?'now':'而家'} ${remaining(p) == null ? (lang==='en'?'Unlimited':'不限數量') : remaining(p)}</div>
+      <div class="sheetbody">
+        <div class="stocktabs">
+          <button class="stab ${stockTab==='in'?'on':''}" onclick="setStockTab('in')">${lang==='en'?'＋ Add stock':'＋ 入貨'}</button>
+          <button class="stab ${stockTab==='count'?'on':''}" onclick="setStockTab('count')">${lang==='en'?'⚖ Count':'⚖ 盤點'}</button>
+          <button class="stab ${stockTab==='out'?'on':''}" onclick="setStockTab('out')">${lang==='en'?'－ Remove':'－ 減'}</button>
+        </div>
+        <div class="field"><label>${lang==='en'?({in:'How many received?', count:'How many on hand?', out:'How many removed?'})[stockTab]:({in:'入幾多件？', count:'而家有幾多件？', out:'減幾多件？'})[stockTab]}</label>
+          <input type="number" id="f-stockqty" inputmode="numeric" min="0" step="1" value="" placeholder="0"></div>
+        <div class="field"><label>${lang==='en'?'Note (optional)':'備註（可留空）'}</label>
+          <input type="text" id="f-stocknote" value="" placeholder="${lang==='en'?'e.g. Taobao order / damaged':'例如：淘寶訂單／爛咗'}"></div>
+        <div class="warn hidden" id="f-stockerr"></div>
+      </div>
+      <div class="rowbtns">
+        <button class="btn-ghost" onclick="closeOverlay()">${T('cancel')}</button>
+        <button class="btn-main" onclick="saveStockAction()">${lang==='en'?'Save':'儲存'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+let stockTab = 'in';
+let stockTargetId = null;
+function setStockTab(t){
+  stockTab = t;
+  // 重畫 sheet（保留輸入值）
+  if(stockTargetId){
+    const keepQty = $('#f-stockqty') ? $('#f-stockqty').value : '';
+    const keepNote = $('#f-stocknote') ? $('#f-stocknote').value : '';
+    openStockAction(stockTargetId);
+    if($('#f-stockqty')) $('#f-stockqty').value = keepQty;
+    if($('#f-stocknote')) $('#f-stocknote').value = keepNote;
+  }
+}
+
+function saveStockAction(){
+  const qtyR = $('#f-stockqty').value.trim();
+  const note  = $('#f-stocknote') ? $('#f-stocknote').value.trim() : '';
+  const qty = qtyR === '' ? NaN : Number(qtyR);
+  if(!Number.isFinite(qty) || qty < 0){ showStockErr(lang==='en'?'Enter a number':'要打個數字'); return; }
+  if(stockTab !== 'count' && qty <= 0){ showStockErr(lang==='en'?'Must be more than 0':'要大過 0'); return; }
+  const p = getProduct(stockTargetId);
+  if(!p) return;
+  pushStockLog(stockTargetId, stockTab, qty, note);
+  if(!save()) return;
+  closeOverlay();
+  toast(stockTab === 'in' ? (lang==='en'?'Stock added':'已入貨')
+      : stockTab === 'count' ? (lang==='en'?'Counted':'已盤點')
+      : (lang==='en'?'Stock removed':'已減'));
+  render();
+}
+function showStockErr(m){ const e = $('#f-stockerr'); if(e){ e.textContent = m; e.classList.remove('hidden'); } }
+
+// 然後（舊 function）改成直接去 sheet：resetStock 變成盤點
+function resetStock(id){
+  stockTargetId = id; stockTab = 'count';
+  openStockAction(id);
+}
+
 function archiveProduct(id){
   const p = getProduct(id);
   if(!p) return;
@@ -2910,8 +3076,28 @@ function renderSum(){
     const left = remaining(p);
     if(left === null) return '';
     return `<div class="r">
-      <div class="nm">${esc(p.name)}${catOf(p) ? `<span class="dcat">${esc(catOf(p))}</span>` : ''}</div>
-      <div class="v b" style="color:${left===0?'var(--danger)':'inherit'}">${left} / ${p.stock}</div>
+      <div class="nm">${esc(nameOf(p))}${catNameOf(p) ? `<span class="dcat">${esc(catNameOf(p))}</span>` : ''}</div>
+      <div class="v b" style="color:${left===0?'var(--danger)':'inherit'}">${left}</div>
+    </div>`;
+  }).join('');
+
+  // 當日 stock 動作（入貨／盤點／減）
+  const dayStockLog = (Array.isArray(S.stockLog) ? S.stockLog : [])
+    .filter(l => dkey(l.time) === summaryDate)
+    .sort((a,b) => (b.time||0) - (a.time||0));
+  const stActLab = t => lang==='en'
+    ? ({in:'＋ Add', count:'⚖ Count', out:'－ Remove'})[t] || t
+    : ({in:'＋ 入貨', count:'⚖ 盤點', out:'－ 減'})[t] || t;
+  const stockLogRows = dayStockLog.map(l => {
+    const pr = getProduct(l.productId);
+    const nm = pr ? nameOf(pr) : (l.productId || '');
+    const extra = l.type === 'count' && l.expect != null
+      ? ` · ${lang==='en'?`expect ${l.expect}, diff `:`應有 ${l.expect}，差 `}${l.diff > 0 ? '+' : ''}${l.diff}`
+      : '';
+    return `<div class="r">
+      <div class="nm">${esc(stActLab(l.type))} ${esc(nm)}</div>
+      <div class="q">${l.qty}${lang==='en'?' pcs':' 件'}</div>
+      <div class="v" style="color:var(--muted);font-size:12px">${timeOf(l.time)}${l.note ? ' · ' + esc(l.note) : ''}</div>
     </div>`;
   }).join('');
 
@@ -2999,6 +3185,8 @@ function renderSum(){
 
     ${stockRows ? `<div class="sec"><h3>${T('stockLeft')}</h3>${stockRows}</div>` : ''}
 
+    ${stockLogRows ? `<div class="sec"><h3>${lang==='en'?'Stock log':'Stock 動作'}${lang==='en'?` (${dayStockLog.length})`:`（${dayStockLog.length}）`}</h3>${stockLogRows}</div>` : ''}
+
     <div class="sec"><h3>${T('sales')}${lang==='en'?` (${s.sales.length})`:`（${s.sales.length}）`}</h3>
       ${s.sales.length ? saleRows : `<div class="empty">${lang==='en'?'No records. Start in Sell tab.':'冇紀錄。去「開單」分頁開始。'}</div>`}</div>
     <div style="height:8px"></div>`;
@@ -3034,14 +3222,41 @@ function salesInRange(){
   const keys = new Set(summaryDays());
   return S.sales.filter(x => keys.has(dkey(x.time)));
 }
+/* ---------- CSV D：Stock 紀錄（入貨／盤點／減） ---------- */
+const CSV_HD_EN_D = ['Date','Stall','Time','Item','Category','Action','Qty','Expected','Diff','Note'];
+const CSV_HD_ZH_D = ['日期','檔口','時間','貨品','類別','動作','數量','應有','差','備註'];
+
+function csvStockLog(dsets){
+  const days = new Set(dsets.map(d => d.key));
+  const entries = (Array.isArray(S.stockLog) ? S.stockLog : [])
+    .filter(l => days.has(dkey(l.time)))
+    .sort((a,b) => (a.time || 0) - (b.time || 0));
+  const E = lang === 'en';
+  const rows = [csvRow(E ? CSV_HD_EN_D : CSV_HD_ZH_D)];
+  entries.forEach(l => {
+    const p = getProduct(l.productId);
+    const nm = p ? nameOf(p) : (l.productId || '');
+    const cc = p ? catNameOf(p) : '';
+    const act = E ? ({in:'Add', count:'Count', out:'Remove'})[l.type] || l.type
+                  : ({in:'入貨', count:'盤點', out:'減'})[l.type] || l.type;
+    rows.push(csvRow([csvDate(l.time), S.stallName, timeOf(l.time), nm, cc, act,
+      l.qty,
+      (l.expect != null ? l.expect : ''),
+      (l.diff != null ? l.diff : ''),
+      l.note || '']));
+  });
+  return rows;
+}
+
 function csvBuild(dsets){
   const all = dsets.flatMap(d => d.s.sales);
-  const A = csvItems(all), B = csvSales(all), C = csvSummary(dsets);
+  const A = csvItems(all), B = csvSales(all), C = csvSummary(dsets), D = csvStockLog(dsets);
   const E = lang === 'en';
   const parts = [];
   if(A.length > 1) parts.push(`${E?'# A · Item detail (one row per item)':'# A · 貨品明細（一列一貨品）'}\n` + A.join('\r\n'));
   if(B.length > 1) parts.push(`${E?'# B · Sales (one row per sale)':'# B · 單據（一單一行）'}\n` + B.join('\r\n'));
   if(C.length > 1) parts.push(`${E?'# C · Daily overview':'# C · 每日總覽'}\n` + C.join('\r\n'));
+  if(D.length > 1) parts.push(`${E?'# D · Stock log':'# D · Stock 紀錄（入貨／盤點／減）'}\n` + D.join('\r\n'));
   return parts.join('\r\n\r\n');
 }
 

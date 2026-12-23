@@ -99,6 +99,33 @@
 
 實測 Firefox ＋ Chrome、390×844 ＋ 375×667 全部：收款區可滾、底部「‹ 返回／確認收款」睇到。
 
+## v39：Stock 動作 — 入貨／盤點／減（+ CSV D 段）
+
+**新 `S.stockLog`**（array），每筆：
+`{ id, productId, type:'in'|'count'|'out', qty, time, note, expect, diff }`
+
+| type | 意思 |
+|---|---|
+| `in` | 入貨（+N） |
+| `count` | 盤點（你打實際數 → 系統計 `expect` 同 `diff`） |
+| `out` | 減／損壞（N） |
+
+**計法**（`remaining()`）：
+```
+剩 = 錨點（最後 count 嘅 qty，否則舊庫存 stockResetAt／p.stock）
+   + Σ in − Σ out（錨點之後） − Σ 賣（錨點之後）
+```
+
+**產品頁**：
+- 剩量顯示改做 **`剩 8`**（唔再 `剩 8 / 5`）
+- 🔄 掣 → 彈「**改剩量**」sheet：3 個 tab（＋入貨／⚖盤點／－減）＋數量＋備註
+- 新 **≡ 掣 →「Stock 紀錄」抽屜**（時間倒序，盤點顯示「應有 X，差 ±Y」）
+
+**埋數頁**：新「**Stock 動作（N）**」段（當日）。
+**CSV**：新 **D · Stock 紀錄（入貨／盤點／減）** 段。
+
+**舊資料兼容**：冇 `stockLog` → 錨點 = `p.stock`、`since=0` → 同 v38 一樣；舊單唔改。
+
 ## v38：多收 bug 修（舊單都計得出）
 
 **Bug**：`noChangeExtra` 淨係睇 `s.noChangePaid`，而呢個欄係 v37 先加。所以 v37 之前入嘅單（有 `noChange: true` ＋ `cashGiven`，但冇 `noChangePaid`）→ 多收 **0**。
