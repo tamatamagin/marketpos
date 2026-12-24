@@ -2546,7 +2546,7 @@ function prodRow(p, dim){
     <div class="acts">
       ${dim
         ? `<button onclick="restoreProduct('${p.id}')" title="${lang==='en'?'Restore':'放回'}">↩</button>`
-        : (p.stock != null ? `<button onclick="openStockAction('${p.id}')" title="${lang==='en'?'Stock action':'改剩量'}">🔄</button>` : '')
+        : (p.stock != null ? `<button onclick="openStockAction('${p.id}')" title="${lang==='en'?'Stock action':'改剩量'}">✎</button>` : '')
           + `<button onclick="openStockLog('${p.id}')" title="${lang==='en'?'Stock history':'Stock 紀錄'}">≡</button>`}
       ${dim ? '' : `<button onclick="archiveProduct('${p.id}')" title="${lang==='en'?'Archive':'收起'}">📦</button>`}
       <button onclick="deleteProduct('${p.id}')" title="${T('delete')}">🗑</button>
