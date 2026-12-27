@@ -3362,7 +3362,7 @@ function csvSales(sales){
       sl.lines.reduce((a,l) => a + l.qty, 0),
       csvNf(lineGross), csvNf(off), csvNf(sl.bagFee), csvNf(sl.roundAdj),
       sl.noChange ? 'Y' : '',
-      sl.cashGiven != null ? csvNf(sl.cashGiven) : '',
+      (sl.cashGiven != null) ? csvNf(sl.cashGiven) : csvNf(tot),
       sl.change != null ? csvNf(sl.change) : '',
       noChangeExtra,
       csvNf(sl.calcTotal != null ? sl.calcTotal : r2(lineGross - off)),
