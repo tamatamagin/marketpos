@@ -3317,13 +3317,23 @@ function csvItems(sales){
     const off = (sl.discount != null) ? sl.discount
       : Math.max(0, lineGross - ((sl.total != null) ? sl.total : lineGross));
     const d = csvDate(sl.time);
+    const hasLineNet = sl.lines.some(l => l.net != null || l.discount != null);
     sl.lines.forEach(l => {
       const g = l.gross != null ? l.gross : l.unitPrice * l.qty;
-      const share = lineGross > 0 && off > 0 ? r2(off * g / lineGross) : 0;
+      let share, netv;
+      if(hasLineNet){
+        // 真實逐行：用單據存咗嘅 discount／net（組合按件計、唔係按比例攤）
+        share = Number(l.discount) || 0;
+        netv = (l.net != null) ? Number(l.net) : r2(g - share);
+      }else{
+        // 舊單冇逐行 → 按原價比例攤
+        share = lineGross > 0 && off > 0 ? r2(off * g / lineGross) : 0;
+        netv = r2(g - share);
+      }
       const cc = lineCat(l);
       const nm = lineName(l);
       rows.push(csvRow([d, S.stallName, timeOf(sl.time), nm, cc,
-        csvNf(l.unitPrice), l.qty, csvNf(g), csvNf(share), csvNf(r2(g - share))]));
+        csvNf(l.unitPrice), l.qty, csvNf(g), csvNf(share), csvNf(netv)]));
     });
   });
   return rows;
