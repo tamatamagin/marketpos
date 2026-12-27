@@ -3357,15 +3357,17 @@ function csvSales(sales){
     // 多收咗幾多（唔使找續嗰單 = 客人俾 − 應收）
     const extra = noChangeExtraOf(sl, tot);
     const noChangeExtra = sl.noChange ? csvNf(extra) : '';
+    // 應收（含膠袋費、已抹毫子）— 要同 row 尾段 count 一致
+    const due = (sl.calcTotal != null) ? sl.calcTotal : r2(lineGross - off);
     rows.push(csvRow([csvDate(sl.time), S.stallName,
       String(i + 1).padStart(3, '0'), timeOf(sl.time), payM,
       sl.lines.reduce((a,l) => a + l.qty, 0),
       csvNf(lineGross), csvNf(off), csvNf(sl.bagFee), csvNf(sl.roundAdj),
       sl.noChange ? 'Y' : '',
-      (sl.cashGiven != null) ? csvNf(sl.cashGiven) : csvNf(tot),
+      (sl.cashGiven != null) ? csvNf(sl.cashGiven) : csvNf(due),
       sl.change != null ? csvNf(sl.change) : '',
       noChangeExtra,
-      csvNf(sl.calcTotal != null ? sl.calcTotal : r2(lineGross - off)),
+      csvNf(due),
       csvNf(tot), det]));
   });
   return rows;
